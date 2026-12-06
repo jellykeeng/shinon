@@ -1,4 +1,4 @@
-import {cityAiPose, roomPose, stationPose} from './station-camera.mjs?v=44';
+import {cityAiPose, stationPose} from './station-camera.mjs?v=93';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const smooth = value => {
@@ -8,9 +8,9 @@ const smooth = value => {
 
 // Give the equipment captions time to read while the room and its controls stay in view.
 export function roomScrollProgress(chapter, progress) {
-  const readThrough = [0, .34, .30, .36][chapter];
+  const readThrough = [0, .49, .30, .36][chapter];
   if (!readThrough) return progress;
-  const hold = .105;
+  const hold = chapter === 1 ? .12 : .105;
   if (progress <= readThrough) return hold * progress / readThrough;
   return hold + (1 - hold) * (progress - readThrough) / (1 - readThrough);
 }
@@ -66,7 +66,7 @@ export function createStoryMotion({reduced}) {
   }));
   const openingLead = document.querySelector('.opening-lead');
   const outside = document.querySelector('.outside-copy');
-  let previousRoute, previousMotion, width, height, arrivalAnchor, anchors = [];
+  let previousRoute, previousMotion, width, height, anchors = [];
 
   return {
     update(route) {
@@ -79,7 +79,6 @@ export function createStoryMotion({reduced}) {
       height = innerHeight;
       const aspect = width / height;
       if (resized || (motion && !anchors.length)) {
-        arrivalAnchor = roomPose(0, aspect).target;
         anchors = motion ? [
           cityAiPose(0, aspect).target,
           ...[1, 2, 3, 4].map(index => stationPose(index, aspect).target)
@@ -90,11 +89,9 @@ export function createStoryMotion({reduced}) {
       const betweenFloors = route >= 1 && route <= 3;
       let stationCamera;
       const offset = index => {
-        if (!motion || (betweenFloors && index >= 1 && index <= 3)) return null;
+        if (!motion || index === 1 || (betweenFloors && index >= 2 && index <= 3)) return null;
         const camera = index === 0 ? cityAiPose(route, aspect) : (stationCamera ??= stationPose(route, aspect));
-        // The CRT pullback ends at the room's arrival pose.
-        const anchor = index === 1 && route < 1 ? arrivalAnchor : anchors[index];
-        return projectOffset(anchor, camera, width, height);
+        return projectOffset(anchors[index], camera, width, height);
       };
 
       let captionStrength = 0;

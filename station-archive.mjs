@@ -1,6 +1,7 @@
 import {archiveItems,archivePaths,archiveHome,archiveAsset,firstItemForScreen,mainFilmScreen,screenTitles,archivePose,filmControls,drawPowerMark} from './station-archive-data.mjs?v=48';
 import {createStationFilm} from './station-film.mjs?v=36';
 import {coverFrame,pinSurface} from './station-projection.mjs?v=92';
+import {inWatchRoom} from './station-camera.mjs?v=93';
 
 export function createStationArchive({reduced,getModel,ready,onActivate=()=>{},sound=()=>{}}){
   const items=archiveItems,byId=id=>items.findIndex(item=>item.id===id),wrap=i=>(i+items.length)%items.length;
@@ -194,7 +195,7 @@ export function createStationArchive({reduced,getModel,ready,onActivate=()=>{},s
     layout(route,view){
       layoutFilm();
       for(const button of buttons){
-        const projection=projectionFor(Number(button.dataset.archiveScreen),phase==='focused'?null:view),visible=Math.abs(route-1)<.11&&phase!=='closing'&&projection?.visible;
+        const projection=projectionFor(Number(button.dataset.archiveScreen),phase==='focused'?null:view),visible=inWatchRoom(route)&&phase!=='closing'&&projection?.visible;
         button.hidden=!visible;if(!visible)continue;
         const xs=projection.corners.map(p=>p.x),ys=projection.corners.map(p=>p.y),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
         button.style.left=x+'px';button.style.top=y+'px';button.style.width=w+'px';button.style.height=h+'px';button.style.clipPath='polygon('+projection.corners.map(p=>`${(p.x-x)/w*100}% ${(p.y-y)/h*100}%`).join(',')+')';button.style.transform='none';button.title=screenTitles[Number(button.dataset.archiveScreen)];

@@ -1,10 +1,10 @@
 import {createEntranceFilm} from './entrance-film.mjs?v=67';
-import {createRouteFollower} from './station-camera.mjs?v=44';
-import {equipmentFrameAt} from './station-equipment-camera.mjs?v=92';
+import {createRouteFollower,inWatchRoom} from './station-camera.mjs?v=93';
+import {equipmentFrameAt} from './station-equipment-camera.mjs?v=93';
 import {createSignalEntrance} from './signal-entry.mjs?v=81';
-import {createStoryMotion,roomScrollProgress} from './story-motion.mjs?v=90';
-import {createStationArchive} from './station-archive.mjs?v=92';
-import {createStationRecords} from './station-records.mjs?v=92';
+import {createStoryMotion,roomScrollProgress} from './story-motion.mjs?v=93';
+import {createStationArchive} from './station-archive.mjs?v=93';
+import {createStationRecords} from './station-records.mjs?v=93';
 const $=selector=>document.querySelector(selector),$$=selector=>[...document.querySelectorAll(selector)];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)'),base=new URL('./',import.meta.url),asset=path=>new URL(path,base).href;
 if(/^#(?:short-\d+|image-(?:city|cctv|signals|relay)|gif-\d+)$/.test(location.hash)){
@@ -184,7 +184,7 @@ async function queueScene(){
   if(sceneReady||sceneQueued)return;
   sceneQueued=true;
   try{
-    const {createRetroRenderer}=await import('./retro-renderer.mjs?v=92');
+    const {createRetroRenderer}=await import('./retro-renderer.mjs?v=93');
     model=await createRetroRenderer(modelCanvas,{reduced:reduced.matches});
     model?.setState(state);
   }catch(error){console.warn('Using the matching render fallback.',error);}
@@ -203,16 +203,16 @@ function loadRouteImage(url,keep){
 function paintEquipmentFrame(route,layout){
   const number=equipmentFrameAt(route,reduced.matches);
   if(number===null)return false;
-  loadingEquipment??=fetch(asset('assets/station-views/equipment/poses.json?v=92'))
+  loadingEquipment??=fetch(asset('assets/station-views/equipment/poses.json?v=93'))
     .then(response=>response.ok?response.json():null)
     .then(data=>{equipmentFrames=data;})
-    .catch(()=>{});
+    .catch(()=>{equipmentFrames=null;});
   const reel=equipmentFrames?.[layout];
-  if(!reel)return false;
+  if(!reel)return equipmentFrames===undefined&&inWatchRoom(route);
   const source=index=>reel.frames[index]?.source??index;
   const pose=reel.frames[source(number)];
   if(!pose)return false;
-  const frameUrl=number=>asset(`assets/station-views/equipment/${layout}-${number}.webp?v=92`);
+  const frameUrl=number=>asset(`assets/station-views/equipment/${layout}-${number}.webp?v=93`);
   const url=frameUrl(source(number));
   if(filmCache.get(url)?.failed)return false;
   if(filmWanted===url)return true;

@@ -36,6 +36,8 @@
 
 .room-copy{left:var(--copy-gutter);width:min(340px,28vw);top:27%}
 .room-copy>p{line-height:1.44;text-wrap:pretty}
+.cctv-copy>p{text-shadow:0 1px 9px #101b21e8}
+@media(min-width:901px){.cctv-copy{width:min(402px,32vw)}}
 .signal-copy{top:16%;width:min(430px,34vw)}
 .repair-copy{top:22%}
 .exit-scene .outside-copy{left:var(--copy-gutter);right:var(--copy-gutter);bottom:12%}

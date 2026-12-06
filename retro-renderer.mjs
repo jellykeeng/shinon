@@ -7,8 +7,8 @@ import {recordSurface} from './station-records-data.mjs?v=47';
 import {archivePose,archiveItems,mainFilmScreen,filmControls} from './station-archive-data.mjs?v=48';
 import {createScreenMedia} from './station-screen-media.mjs?v=48';
 import {createStationCctv} from './station-cctv.mjs?v=65';
-import {stationPose,cityAiPose,cityPrologueMix} from './station-camera.mjs?v=44';
-import {cameraOnEquipment} from './station-equipment-camera.mjs?v=92';
+import {stationPose,cityAiPose,cityPrologueMix} from './station-camera.mjs?v=93';
+import {cameraOnEquipment} from './station-equipment-camera.mjs?v=93';
 import {createCityAIRobot,batchAsset,CITY_SCALE,CITY_AI_POSITION} from './ai-terminal.mjs?v=27';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -179,7 +179,7 @@ export async function createRetroRenderer(canvas,{reduced=false,poster=false}={}
     renderer.render(city.scene,cityCamera);
     do { await yieldToPaint(); } while(cctv.prepareNext());
 
-    const watch=stationPose(1,width/height,{reduced});
+    const watch=cameraOnEquipment(stationPose(1,width/height,{reduced}),1,width/height,reduced);
     camera.position.set(...watch.position);
     camera.lookAt(...watch.target);
     camera.fov=watch.fov;

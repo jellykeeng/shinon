@@ -1,4 +1,4 @@
-import {stationPose} from './station-camera.mjs?v=27';
+import {inWatchRoom,stationPose} from './station-camera.mjs?v=93';
 import {manualStand,operatorManual,recordSurface} from './station-records-data.mjs?v=47';
 import {coverFrame,pinSurface} from './station-projection.mjs?v=92';
 import {mountPaperTurn} from './manual-paper-turn.mjs?v=61';
@@ -409,7 +409,7 @@ export function createStationRecords({reduced,sound}) {
         prepareIllustration(0);
         prepareIllustration(1);
       }
-      if(active&&Math.abs(route-record.floor)<.105) {
+      if(active&&inWatchRoom(route)) {
         if(model)surface=model.projectRecord(record);
         else if(view)surface=view.manual?.map(coverFrame(view));
         else{

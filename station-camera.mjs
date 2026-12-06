@@ -1,5 +1,5 @@
 import {CITY_AI_POSITION} from './ai-terminal.mjs?v=27';
-import {cctvScale,screenCenters} from './station-archive-data.mjs?v=44';
+import {cctvScale,mainFilmScreen,screenCenters} from './station-archive-data.mjs?v=44';
 // Pure, distance-based camera rails. Still frames and WebGL share every pose.
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{const t=clamp(x);return t*t*(3-2*t);};
@@ -15,20 +15,31 @@ const distance=(a,b)=>length(sub(a,b));
 const bases=[15.12,7.56,0];
 const cache=new Map();
 
+export const inWatchRoom=route=>route>=.89&&route<=1.12;
+
 export function roomPose(index,aspect){
   const portrait=aspect<.8,b=bases[Math.min(2,index)];
   if(index===3)return {position:[0,2.9,-12],target:[0,31,-330],fov:portrait?76:60};
-  if(index===0)return portrait?{position:[-2.6,b+4.1,5.8],target:[4,b+3.4,-2],fov:96}:
-    {position:[-2.1,b+3.9,5.7],target:[2.8,b+3.35,-1.6],fov:62};
+  if(index===0)return portrait?{position:[-6.23,b+4.61,6.44],target:[.43,b+3.25,-1.85],fov:96}:
+    {position:[-5.15,b+4.30,6.42],target:[.08,b+3.27,-2.04],fov:62};
   if(index===1)return portrait?{position:[.14,b+5.2,6.1],target:[.14,b+3.2,-4.3],fov:101}:
     {position:[.14,b+4.7,5.6],target:[.14,b+3.15,-4.3],fov:62};
   return portrait?{position:[-.4,4.0,6.1],target:[3.3,2.65,-2.6],fov:96}:
     {position:[0,3.65,6.2],target:[0,2.9,-3],fov:68};
 }
+export function cctvArrivalPose(aspect){
+  const fov=roomPose(0,aspect).fov;
+  const t=smooth((1.65-aspect)/.97);
+  return {
+    position:mix([2.32,19.71,-2.82],[1.87,19.88,-2.96],t),
+    target:mix([4.67,19.63,-2.89],[4.67,19.32,-2.40],t),
+    fov,roll:0
+  };
+}
 export function aiPose(aspect){
   // This is the remote station's CRT portal, not the physical AI location.
-  const [x,y,z]=screenCenters.at(-1);
-  const fov=58,h=.9412*cctvScale,w=1.422*cctvScale;
+  const [x,y,z]=screenCenters[mainFilmScreen];
+  const fov=roomPose(0,aspect).fov,h=.9412*cctvScale,w=1.422*cctvScale;
   const d=Math.min(h,w/aspect)/(2*Math.tan(fov*Math.PI/360));
   return {position:[x-.05055*cctvScale-d,y,z],target:[x,y,z],fov};
 }
@@ -100,26 +111,26 @@ function walking(path,u,start,end,{gait=.045,lookAhead=2.0}={}){
 }
 function paths(aspect){
   const key=(aspect<.8?'portrait:':'landscape:')+aspect.toFixed(3);if(cache.has(key))return cache.get(key);
-  const cctv=roomPose(0,aspect),console=roomPose(1,aspect),relay=roomPose(2,aspect),outside=roomPose(3,aspect),ai=aiPose(aspect);
+  const cctv=roomPose(0,aspect),console=roomPose(1,aspect),relay=roomPose(2,aspect),outside=roomPose(3,aspect),ai=aiPose(aspect),monitor=cctvArrivalPose(aspect);
   const grip3={position:[-5.094,18.72,4.294],target:[-5.544,15.92,3.594],fov:aspect<.8?96:68};
   const landed2={position:[-5.094,11.26,4.294],target:[-5.544,8.46,3.594],fov:aspect<.8?96:68};
-  const approach3=rail([cctv.position,[-3.25,19.0,4.294],grip3.position],.38);
+  const approach3=rail([cctv.position,[-5.08,19.15,5.30],grip3.position],.38);
   const leavePole2=rail([landed2.position,[-4.06,11.32,4.294],[-2.2,11.85,5.0],console.position],.38);
   const grip={position:[-5.094,11.16,4.294],target:[-5.544,8.36,3.594],fov:aspect<.8?96:68};
   const landed={position:[-5.094,3.7,4.294],target:[-5.544,.9,3.594],fov:aspect<.8?96:68};
   const approach=rail([console.position,[-3.2,11.66,4.6],grip.position],.42);
   const leavePole=rail([landed.position,[-4.7,3.65,5.0],relay.position],.38);
   const exit=rail([relay.position,[0,3.35,-2.6],[0,3.3,-7.4],[0,3.0,-10.2],outside.position],.38);
-  const pullback=rail([ai.position,[3.1,18.55,.65],[1.1,18.90,3.7],cctv.position],.38);
-  const result={approach3,leavePole2,grip3,landed2,approach,leavePole,exit,pullback,grip,landed,cctv,console,relay,outside,ai};cache.set(key,result);if(cache.size>8)cache.delete(cache.keys().next().value);return result;
+  const pullback=rail([ai.position,[3.27,19.66,-2.49],monitor.position],.25);
+  const result={approach3,leavePole2,grip3,landed2,approach,leavePole,exit,pullback,grip,landed,cctv,console,relay,outside,ai,monitor};cache.set(key,result);if(cache.size>8)cache.delete(cache.keys().next().value);return result;
 }
 export function stationPose(route,aspect,{intro=1,reduced=false}={}){
   const r=Math.max(0,Math.min(4,route)),p=paths(aspect);let pose;
   const chapter=Math.round(r);
-  if(reduced)pose=chapter===0?p.ai:roomPose(chapter-1,aspect);
+  if(reduced)pose=chapter===0?p.ai:r<1?p.monitor:roomPose(chapter-1,aspect);
   else if(r<1){
     const t=smoother((r-.48)/.40),d=t*p.pullback.length;
-    pose={position:p.pullback.point(d),target:mix(p.ai.target,p.cctv.target,t),fov:lerp(p.ai.fov,p.cctv.fov,t),roll:0};
+    pose={position:p.pullback.point(d),target:mix(p.ai.target,p.monitor.target,t),fov:p.monitor.fov,roll:0};
   }else{
     const i=Math.min(3,Math.floor(r)),f=r-i,u=clamp((f-.12)/.76);
     if(i===1){

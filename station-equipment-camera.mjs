@@ -1,4 +1,4 @@
-import {roomPose} from './station-camera.mjs?v=44';
+import {cctvArrivalPose,roomPose} from './station-camera.mjs?v=93';
 
 const mix=(a,b,t)=>a.map((value,index)=>value+(b[index]-value)*t);
 const clamp=value=>Math.min(1,Math.max(0,value));
@@ -14,21 +14,16 @@ function bezier(start,leave,arrive,end,t){
 const tours=[
   {
     floor:0,
+    viewRange:[.42,1.35],
     stops:[
-      {at:.994},
+      {at:.88,hold:1.024,monitor:true},
       {
-        at:1.040,hold:1.054,
+        at:1.054,hold:1.073,
         eye:[1.48,18.89,2.93],aim:[2.42,17.13,1.62],
         narrowEye:[1.07,18.96,3.13],narrowAim:[2.64,17.17,1.88],
-        turn:[[-.70,19.04,5.55],[.70,19.12,3.72]]
+        turn:[[1.10,19.75,-2.13],[.69,18.96,1.63]]
       },
-      {
-        at:1.089,hold:1.101,
-        eye:[2.32,19.71,-2.82],aim:[4.67,19.63,-2.89],
-        narrowEye:[1.87,19.88,-2.96],narrowAim:[4.67,19.32,-2.40],
-        turn:[[.69,18.96,1.63],[1.10,19.75,-2.13]]
-      },
-      {at:1.123,turn:[[1.65,19.95,-.98],[-1.40,19.10,3.83]]}
+      {at:1.097,turn:[[.67,18.94,4.10],[-2.65,19.51,5.85]]}
     ]
   },
   {
@@ -73,29 +68,30 @@ const tours=[
   }
 ];
 
-export const equipmentRanges=tours.map(({stops})=>[stops[0].at,stops.at(-1).at]);
+export const equipmentRanges=tours.map(({viewRange,stops})=>viewRange??[stops[0].at,stops.at(-1).at]);
 export const equipmentFrameRate=150;
 
 function segmentAt(route){
   const tour=tours.find(({stops})=>route>stops[0].at&&route<stops.at(-1).at);
   if(!tour)return null;
   const {floor,stops}=tour;
-  const end=stops.findIndex(stop=>route<=(stop.hold??stop.at));
+  const end=stops.findIndex((stop,index)=>index>0&&route<=(stop.hold??stop.at));
   const from=stops[end-1],to=stops[end];
   const t=clamp((route-(from.hold??from.at))/(to.at-(from.hold??from.at)));
   return {floor,stops,from,to,t};
 }
 
 export function equipmentFrameAt(route,reduced=false){
-  const segment=segmentAt(route);
-  if(!segment)return null;
-  const {floor,from,to,t}=segment;
-  if(reduced){
-    const stop=t<.5?from:to;
-    if(!stop.eye)return null;
-    route=(stop.at+stop.hold)/2;
-  }
+  const floor=equipmentRanges.findIndex(([start,end])=>start<=route&&route<=end);
+  if(floor<0)return null;
   const [start,end]=equipmentRanges[floor];
+  if(reduced){
+    const segment=segmentAt(route);
+    const stop=segment&&(segment.t<.5?segment.from:segment.to);
+    if(stop?.hold)route=(stop.at+stop.hold)/2;
+    else if(floor===0)route=route<.5?start:route<.88?1:1.112;
+    else return null;
+  }
   return Math.min(Math.floor(end*equipmentFrameRate),Math.max(Math.ceil(start*equipmentFrameRate),Math.round(route*equipmentFrameRate)));
 }
 
@@ -105,15 +101,18 @@ export function cameraOnEquipment(base,route,aspect,reduced=false){
   const {floor,stops,from,to,t}=segment;
   const wide=roomPose(floor,aspect);
   const compact=ease(clamp((1.65-aspect)/(aspect<.8?.97:.84)));
-  const eye=stop=>stop.eye?mix(stop.eye,stop.narrowEye??stop.eye,compact):wide.position;
-  const aim=stop=>stop.aim?mix(stop.aim,stop.narrowAim??stop.aim,compact):wide.target;
+  const poseFor=stop=>stop.monitor?cctvArrivalPose(aspect):stop.eye?{
+    position:mix(stop.eye,stop.narrowEye??stop.eye,compact),
+    target:mix(stop.aim,stop.narrowAim??stop.aim,compact)
+  }:wide;
+  const start=poseFor(from),end=poseFor(to);
   // In reduced motion the camera rests at the next composition.
   const travel=reduced?Number(t>=.5):ease(t);
   const [leave,arrive]=to.turn.map((point,i)=>mix(point,to.narrowTurn?.[i]??point,compact));
   const onRail={
     ...base,
-    position:bezier(eye(from),leave,arrive,eye(to),travel),
-    target:mix(aim(from),aim(to),travel),
+    position:bezier(start.position,leave,arrive,end.position,travel),
+    target:mix(start.target,end.target,travel),
     fov:wide.fov,
     roll:0
   };

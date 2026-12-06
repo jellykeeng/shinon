@@ -4,12 +4,11 @@ const speed=3.8;
 const sensitivity=.0034;
 const clamp=(n,low,high)=>Math.max(low,Math.min(high,n));
 
-export function createArchiveWalk({bounds,obstacles,portrait,reduced,inspectionChanged=()=>{}}){
+export function createArchiveWalk({bounds,obstacles,portrait,reduced,viewChanged=()=>{}}){
   const position={x:portrait?-.32:.01,y:eyeHeight,z:portrait?1.02:2.00};
   let yaw=Math.atan2(-.21-position.x,12.50+position.z);
   let pitch=Math.atan2((portrait?2.74:3.58)-eyeHeight,12.50+position.z);
-  let phase=0,stride=0,turn=null,returnView=null;
-  let lens=1,lensTarget=1;
+  let phase=0,stride=0,viewTarget=null;
 
   function open(x,z){
     if(x<bounds.left+bodyRadius||x>bounds.right-bodyRadius||
@@ -23,42 +22,40 @@ export function createArchiveWalk({bounds,obstacles,portrait,reduced,inspectionC
 
   function rotate(dx,dy){
     if(!dx&&!dy)return;
-    endInspection(false);
-    turn=null;
+    unlockView();
     yaw=(yaw+dx*sensitivity)%(Math.PI*2);
     pitch=clamp(pitch-dy*sensitivity,-1.23,1.23);
   }
 
-  function endInspection(restore=true){
-    if(!returnView)return false;
-    turn=restore?returnView:null;
-    returnView=null;
-    lensTarget=1;
-    inspectionChanged(false);
+  function unlockView(){
+    if(!viewTarget)return false;
+    viewTarget=null;
+    viewChanged(false);
     return true;
   }
 
-  function inspect(target,zoom){
-    if(endInspection())return;
-    returnView={yaw,pitch};
-    const dx=target[0]-position.x,dz=target[2]-position.z;
-    turn={yaw:Math.atan2(dx,-dz),pitch:Math.atan2(target[1]-eyeHeight,Math.hypot(dx,dz))};
-    lensTarget=zoom;
-    inspectionChanged(true);
+  function toggleView(target){
+    if(unlockView())return;
+    viewTarget=target;
+    viewChanged(true);
+  }
+
+  function trackView(dt){
+    if(!viewTarget)return false;
+    const dx=viewTarget[0]-position.x,dz=viewTarget[2]-position.z;
+    const bearing=Math.atan2(dx,-dz);
+    const elevation=Math.atan2(viewTarget[1]-position.y,Math.hypot(dx,dz));
+    const angle=Math.atan2(Math.sin(bearing-yaw),Math.cos(bearing-yaw));
+    const tilt=elevation-pitch;
+    const turning=!reduced.matches&&(Math.abs(angle)>.001||Math.abs(tilt)>.001);
+    const easing=turning?1-Math.exp(-dt*13):1;
+    yaw+=angle*easing;
+    pitch+=tilt*easing;
+    return turning;
   }
 
   function update(dt,right,forward){
     const input=Math.hypot(right,forward);
-    if(input)endInspection(false);
-    const easing=reduced.matches?1:1-Math.exp(-dt*13);
-    if(turn){
-      const angle=Math.atan2(Math.sin(turn.yaw-yaw),Math.cos(turn.yaw-yaw));
-      yaw+=angle*easing;
-      pitch+=(turn.pitch-pitch)*easing;
-      if(Math.abs(angle)<.002&&Math.abs(turn.pitch-pitch)<.002)turn=null;
-    }
-    lens+=(lensTarget-lens)*easing;
-    if(Math.abs(lensTarget-lens)<.001)lens=lensTarget;
 
     const distance=speed*dt/Math.max(1,input);
     const dx=(Math.cos(yaw)*right+Math.sin(yaw)*forward)*distance;
@@ -72,14 +69,15 @@ export function createArchiveWalk({bounds,obstacles,portrait,reduced,inspectionC
     const goal=walking>.0001?1:0;
     stride+=(goal-stride)*(1-Math.exp(-dt*15));
     position.y=eyeHeight+(reduced.matches?0:Math.sin(phase)*stride*.037);
-    return input>0||Boolean(turn)||stride>.007||lens!==lensTarget;
+    // Track the billboard from the new position, without changing the lens.
+    const turning=trackView(dt);
+    return input>0||turning||stride>.007;
   }
 
   function aim(camera){
     camera.position.set(position.x,position.y,position.z);
     camera.rotation.set(pitch,-yaw,0,'YXZ');
-    camera.zoom=lens;
   }
 
-  return {position,rotate,inspect,endInspection,update,aim};
+  return {position,rotate,toggleView,unlockView,update,aim};
 }

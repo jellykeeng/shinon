@@ -3,7 +3,7 @@ import {pinSurface} from './station-projection.mjs?v=40';
 import {cityConcreteTexture} from './city-surfaces.mjs?v=65';
 import {addOvercastSky} from './city-sky.mjs?v=65';
 import {createArchiveRoom,archiveAperture,archiveDeskOrigin,archiveRoomBounds} from './archive-room.mjs?v=86';
-import {buildBillboardConsole} from './billboard-console.mjs?v=86';
+import {buildBillboardConsole} from './billboard-console.mjs?v=94';
 import {createArchiveWalk} from './archive-walk.mjs?v=86';
 import {prepareEnvironment} from './scene-preparation.mjs?v=76';
 

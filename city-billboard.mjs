@@ -1,3 +1,5 @@
+import {createImageIndex} from './archive-image-index.mjs?v=94';
+
 const stage=document.querySelector('[data-billboard]');
 const archiveMain=stage.closest('main');
 const loadingCover=document.querySelector('[data-archive-loader]');
@@ -17,6 +19,7 @@ const count=stage.querySelector('[data-count]');
 const status=stage.querySelector('[data-on-air]');
 const closerButton=stage.querySelector('[data-look]');
 const powerButton=stage.querySelector('[data-power]');
+const indexButton=stage.querySelector('[data-console-key="index"]');
 const keys=[...stage.querySelectorAll('[data-console-key]')];
 const keyByName=new Map(keys.map(button=>[button.dataset.consoleKey,button]));
 const submit=stage.querySelector('[data-send]');
@@ -32,13 +35,15 @@ const records={
     {id:'image-cctv',title:'Watch the roads',src:'assets/ps1/monitor.jpg?v=47',alt:'The nine CRTs on the third floor.'},
     {id:'image-signals',title:'Change the signals',src:'assets/ps1/console.jpg?v=27',alt:'Road keys and three signal buttons.'},
     {id:'image-relay',title:'Keep the connection',src:'assets/ps1/relay.jpg?v=27',alt:'The repair cabinet on the first floor.'}
-  ],
+  ].map(record=>({...record,category:'city',collection:'Station environments'})),
   shorts:[1,2,3].map(n=>({id:'short-'+n,title:'Short '+n})),
   gif:[{id:'gif-1',title:'Loop 01'}]
 };
 let bank='images',index=0,powered=true,scene,request=0,onAir=null,animationEnd=0;
 let pointed=null,aimed='',walking=false,locked=false,drag=null,touchWalking=false;
 const held=new Map(),down=new Set(),touchMove=new Map();
+const imageIndex=createImageIndex(stage.querySelector('[data-image-index]'),chooseImage);
+imageIndex.setImages(records.images,true);
 
 function buttonPress(button){
   scene?.press(button.dataset.consoleKey);
@@ -71,6 +76,15 @@ function setBank(nextBank,{updateHash=true}={}){
   if(updateHash&&location.hash!=='#'+bank)history.replaceState(history.state,'','#'+bank);
   tune();
 }
+function chooseImage(id){
+  const selectedIndex=records.images.findIndex(image=>image.id===id);
+  if(selectedIndex<0)return;
+  setBank('images',{updateHash:false});
+  index=selectedIndex;
+  history.replaceState(history.state,'','#'+id);
+  tune();
+  send({userInitiated:true});
+}
 function inspectDisplay(){
   if(scene){
     scene.inspect();
@@ -93,7 +107,8 @@ function setPower(nextPower){
   }
   status.textContent=powered?'Billboard on':'Billboard off';
   tune();
-  if(powered)signal();
+  if(powered&&records[bank][index].id!==onAir)send({userInitiated:true});
+  else if(powered)signal();
 }
 function signal(){
   clearTimeout(animationEnd);
@@ -226,6 +241,12 @@ next.addEventListener('click',()=>step(1));
 submit.addEventListener('click',()=>send({userInitiated:true}));
 closerButton.addEventListener('click',inspectDisplay);
 powerButton.addEventListener('click',()=>setPower(!powered));
+indexButton.addEventListener('click',()=>{
+  if(!canUse(indexButton))return;
+  clearMovement();
+  imageIndex.open(bank==='images'?records.images[index].id:'');
+  if(locked)document.exitPointerLock?.();
+});
 
 function applyHash({display=false}={}){
   const value=location.hash.slice(1);
@@ -326,7 +347,7 @@ document.addEventListener('pointerlockchange',()=>{
   locked=document.pointerLockElement===canvas;
   if(locked&&!walking){document.exitPointerLock?.();return;}
   stage.classList.toggle('is-locked',locked);
-  if(!locked&&wasLocked){exitWalk();return;}
+  if(!locked&&wasLocked&&!imageIndex.active){exitWalk();return;}
   updateHelp();
 });
 document.addEventListener('pointerlockerror',()=>updateHelp());
@@ -369,6 +390,7 @@ for(const button of walkPad.querySelectorAll('[data-walk-key]')){
   }
 }
 addEventListener('keydown',event=>{
+  if(imageIndex.active)return;
   if(event.code==='Escape'&&walking){
     exitWalk();
     return;
@@ -414,6 +436,21 @@ const mediaReady=fetch(asset('portfolio-media.json?v=89'))
     tune();
     return true;
   }).catch(()=>false);
+const imagesReady=fetch(asset('archive-images.json?v=94'))
+  .then(response=>{
+    if(!response.ok)throw new Error('Image archive unavailable');
+    return response.json();
+  })
+  .then(images=>{
+    const builtIns=new Map(records.images.map(record=>[record.id,record]));
+    for(const image of images){
+      if(builtIns.has(image.id))builtIns.get(image.id).thumb=image.thumb;
+      else records.images.push(image);
+    }
+    tune();
+  })
+  .catch(()=>{})
+  .finally(()=>imageIndex.setImages(records.images));
 
 async function initializeRoom(){
   archiveMain.inert=true;
@@ -423,7 +460,7 @@ async function initializeRoom(){
     timer=setTimeout(()=>reject(new Error('Archive room initialization timed out')),12000);
   });
   async function start(){
-    const {mountBillboardScene}=await import('./billboard-scene.mjs?v=88');
+    const {mountBillboardScene}=await import('./billboard-scene.mjs?v=94');
     if(controller.signal.aborted)return;
     scene=await mountBillboardScene(stage,{
       reduced,signal:controller.signal,aimChanged:updateAim,
@@ -450,8 +487,9 @@ async function initializeRoom(){
     archiveMain.removeAttribute('aria-busy');
     if(scene&&!walkTools.hidden)enterWalk();
     const openedHash=location.hash;
-    mediaReady.then(loaded=>{
-      if(loaded&&request===0&&location.hash===openedHash)applyHash({display:true});
+    const initialRecord=openedHash.startsWith('#image-')?imagesReady:mediaReady;
+    initialRecord.then(()=>{
+      if(request===0&&location.hash===openedHash)applyHash({display:true});
     });
   }
 }

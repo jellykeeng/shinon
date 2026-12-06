@@ -2,6 +2,7 @@ import {pinSurface} from './station-projection.mjs?v=40';
 
 const controls=[
   {id:'power',label:'POWER',x:-1.49,y:.33,w:.58,h:.31,kind:'rocker'},
+  {id:'index',label:'INDEX',x:.735,y:.33,w:.50,h:.28,kind:'index'},
   {id:'view',label:'VIEW',x:1.54,y:.33,w:.53,h:.28,kind:'view'},
   {id:'images',label:'IMAGES',x:-1.49,y:-.30,w:.56,h:.38},
   {id:'shorts',label:'SHORTS',x:-.84,y:-.30,w:.61,h:.38},
@@ -93,9 +94,9 @@ export function buildBillboardConsole(THREE,concrete,buttons,invalidate){
       slot.rotation.z=x*y<0?.63:-.67;
     }
 
-  const lens=place(field,caseShape(2.105,.295,.041,.010),black,.05,.342,.085);
+  const lens=place(field,caseShape(1.405,.295,.041,.010),black,-.30,.342,.085);
   lens.name='Recessed record display';
-  const readout=faceTexture(2.010,.242,640,83,.05,.343,.087,(ctx,w,h,state)=>{
+  const readout=faceTexture(1.310,.242,493,91,-.30,.343,.087,(ctx,w,h,state)=>{
     ctx.fillStyle=state?.powered?'#223229':'#1f2823';
     ctx.fillRect(0,0,w,h);
     ctx.fillStyle='#ffffff06';
@@ -106,7 +107,7 @@ export function buildBillboardConsole(THREE,concrete,buttons,invalidate){
     ctx.fillStyle=state.powered?'#d4dac0':'#939d90';
     ctx.textAlign='left';
     const title=state.title.toUpperCase();
-    ctx.fillText(title,20,h*.51,w-147);
+    ctx.fillText(title,20,h*.51,w-155);
     ctx.fillStyle='#a5b29a';
     ctx.font=font(32);
     ctx.textAlign='right';

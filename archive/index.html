@@ -8,11 +8,11 @@
   <meta name="theme-color" content="#18272e">
   <link rel="canonical" href="https://jellykeeng.github.io/shinon/archive/">
   <link rel="stylesheet" href="../archive-loader.css?v=78">
-  <link rel="stylesheet" href="../city-billboard.css?v=86">
+  <link rel="stylesheet" href="../city-billboard.css?v=94">
   <link rel="stylesheet" href="../portfolio-header.css?v=81">
   <link rel="stylesheet" href="../typography.css?v=75">
   <link rel="stylesheet" href="../station-cursors.css?v=84">
-  <script type="module" src="../city-billboard.mjs?v=89"></script>
+  <script type="module" src="../city-billboard.mjs?v=94"></script>
   <noscript><style>.archive-loader { display: none }</style></noscript>
 </head>
 <body class="archive-page" id="archive-top">
@@ -54,6 +54,7 @@
         <div class="desk-name">
           <h1>Archive</h1>
           <button type="button" class="power-key" data-power data-console-key="power" aria-label="Billboard power" aria-pressed="true">Power</button>
+          <button type="button" class="index-key" data-console-key="index" aria-haspopup="dialog" aria-label="Open image index">Index</button>
           <button type="button" class="look-key" data-look data-console-key="view">Look at display</button>
         </div>
         <div class="desk-controls">
@@ -87,6 +88,35 @@
       </div>
       <p class="aim-action" data-aim-action hidden></p>
       <span class="sr-only" role="status" data-on-air></span>
+      <dialog class="image-index" data-image-index aria-labelledby="image-index-title">
+        <header>
+          <h2 id="image-index-title">Image index</h2>
+          <form method="dialog"><button type="submit">Close</button></form>
+        </header>
+        <div class="image-index-filters">
+          <label>Collection
+            <select data-image-category>
+              <option value="">All images</option>
+              <option value="city">City and station</option>
+              <option value="operators">Operators</option>
+              <option value="stills">Trailer and gameplay</option>
+              <option value="brand">Brand and manual</option>
+              <option value="site">Website studies</option>
+            </select>
+          </label>
+          <label>Search
+            <input type="search" data-image-search placeholder="Title or series">
+          </label>
+        </div>
+        <div class="image-index-list" data-image-list></div>
+        <footer>
+          <span data-image-position role="status"></span>
+          <nav aria-label="Image index pages">
+            <button type="button" data-image-page="-1">Previous</button>
+            <button type="button" data-image-page="1">Next</button>
+          </nav>
+        </footer>
+      </dialog>
     </section>
   </main>
 </body>

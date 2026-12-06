@@ -18,6 +18,7 @@ const selection=stage.querySelector('[data-selected]');
 const count=stage.querySelector('[data-count]');
 const status=stage.querySelector('[data-on-air]');
 const closerButton=stage.querySelector('[data-look]');
+const viewExit=stage.querySelector('[data-view-exit]');
 const powerButton=stage.querySelector('[data-power]');
 const indexButton=stage.querySelector('[data-console-key="index"]');
 const keys=[...stage.querySelectorAll('[data-console-key]')];
@@ -41,6 +42,7 @@ const records={
 };
 let bank='images',index=0,powered=true,scene,request=0,onAir=null,animationEnd=0;
 let pointed=null,aimed='',walking=false,locked=false,drag=null,touchWalking=false;
+let unlockingForInspection=false;
 const held=new Map(),down=new Set(),touchMove=new Map();
 const imageIndex=createImageIndex(stage.querySelector('[data-image-index]'),chooseImage);
 imageIndex.setImages(records.images,true);
@@ -85,13 +87,35 @@ function chooseImage(id){
   tune();
   send({userInitiated:true});
 }
+function showInspection(active){
+  const restoreFocus=!active&&document.activeElement===viewExit;
+  viewExit.hidden=!active;
+  closerButton.setAttribute('aria-pressed',String(active));
+  closerButton.textContent=active?'Step back':'Look at display';
+  if(active){
+    clearMovement();
+    if(document.pointerLockElement===canvas){
+      unlockingForInspection=true;
+      document.exitPointerLock();
+    }
+    viewExit.focus({preventScroll:true});
+  }else if(restoreFocus){
+    (scene?stage:closerButton).focus({preventScroll:true});
+  }
+}
 function inspectDisplay(){
   if(scene){
     scene.inspect();
     return;
   }
-  const near=stage.classList.toggle('is-near');
-  closerButton.textContent=near?'Step back':'Look at display';
+  showInspection(stage.classList.toggle('is-near'));
+}
+function returnFromDisplay(){
+  if(scene)scene.endInspection();
+  else{
+    stage.classList.remove('is-near');
+    showInspection(false);
+  }
 }
 
 function setPower(nextPower){
@@ -240,6 +264,7 @@ previous.addEventListener('click',()=>step(-1));
 next.addEventListener('click',()=>step(1));
 submit.addEventListener('click',()=>send({userInitiated:true}));
 closerButton.addEventListener('click',inspectDisplay);
+viewExit.addEventListener('click',returnFromDisplay);
 powerButton.addEventListener('click',()=>setPower(!powered));
 indexButton.addEventListener('click',()=>{
   if(!canUse(indexButton))return;
@@ -316,7 +341,7 @@ function enterWalk({capture=false,touch=touchControls.matches}={}){
   stage.scrollIntoView({block:'start',behavior:'instant'});
   scene.aimMode(true);
   updateHelp();
-  if(capture&&!touchWalking&&typeof canvas.requestPointerLock==='function'){
+  if(capture&&!touchWalking&&viewExit.hidden&&typeof canvas.requestPointerLock==='function'){
     try{
       const pending=canvas.requestPointerLock();
       pending?.catch(()=>updateHelp());
@@ -325,6 +350,7 @@ function enterWalk({capture=false,touch=touchControls.matches}={}){
 }
 function exitWalk(restoreFocus=true){
   if(!walking)return;
+  if(!viewExit.hidden)returnFromDisplay();
   walking=false;
   clearMovement();
   locked=false;
@@ -344,15 +370,17 @@ walkStart.addEventListener('click',()=>enterWalk({capture:true}));
 walkStop.addEventListener('click',()=>exitWalk());
 document.addEventListener('pointerlockchange',()=>{
   const wasLocked=locked;
+  const keptWalk=unlockingForInspection;
+  unlockingForInspection=false;
   locked=document.pointerLockElement===canvas;
   if(locked&&!walking){document.exitPointerLock?.();return;}
   stage.classList.toggle('is-locked',locked);
-  if(!locked&&wasLocked&&!imageIndex.active){exitWalk();return;}
+  if(!locked&&wasLocked&&!keptWalk&&!imageIndex.active){exitWalk();return;}
   updateHelp();
 });
 document.addEventListener('pointerlockerror',()=>updateHelp());
 document.addEventListener('mousemove',event=>{
-  if(locked)scene?.rotate(event.movementX,event.movementY);
+  if(locked&&!unlockingForInspection)scene?.rotate(event.movementX,event.movementY);
 },{passive:true});
 canvas.addEventListener('click',()=>{if(locked)useAim();});
 
@@ -391,8 +419,12 @@ for(const button of walkPad.querySelectorAll('[data-walk-key]')){
 }
 addEventListener('keydown',event=>{
   if(imageIndex.active)return;
-  if(event.code==='Escape'&&walking){
-    exitWalk();
+  if(event.code==='Escape'){
+    if(event.repeat)return;
+    if(!viewExit.hidden){
+      event.preventDefault();
+      returnFromDisplay();
+    }else if(walking)exitWalk();
     return;
   }
   if(archiveMain.inert||event.defaultPrevented||event.metaKey||event.ctrlKey||event.altKey||!inView())return;
@@ -460,11 +492,11 @@ async function initializeRoom(){
     timer=setTimeout(()=>reject(new Error('Archive room initialization timed out')),12000);
   });
   async function start(){
-    const {mountBillboardScene}=await import('./billboard-scene.mjs?v=94');
+    const {mountBillboardScene}=await import('./billboard-scene.mjs?v=101');
     if(controller.signal.aborted)return;
     scene=await mountBillboardScene(stage,{
-      reduced,signal:controller.signal,aimChanged:updateAim,
-      roomLost(){exitWalk(false);scene=null;walkTools.hidden=true;}
+      reduced,signal:controller.signal,aimChanged:updateAim,inspectionChanged:showInspection,
+      roomLost(){exitWalk(false);scene=null;showInspection(false);walkTools.hidden=true;}
     });
     tune();
     if(await scene.firstFrame)walkTools.hidden=false;

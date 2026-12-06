@@ -8,11 +8,11 @@
   <meta name="theme-color" content="#18272e">
   <link rel="canonical" href="https://jellykeeng.github.io/shinon/archive/">
   <link rel="stylesheet" href="../archive-loader.css?v=78">
-  <link rel="stylesheet" href="../city-billboard.css?v=94">
+  <link rel="stylesheet" href="../city-billboard.css?v=101">
   <link rel="stylesheet" href="../portfolio-header.css?v=81">
   <link rel="stylesheet" href="../typography.css?v=75">
   <link rel="stylesheet" href="../station-cursors.css?v=84">
-  <script type="module" src="../city-billboard.mjs?v=100"></script>
+  <script type="module" src="../city-billboard.mjs?v=101"></script>
   <noscript><style>.archive-loader { display: none }</style></noscript>
 </head>
 <body class="archive-page" id="archive-top">
@@ -55,7 +55,7 @@
           <h1>Archive</h1>
           <button type="button" class="power-key" data-power data-console-key="power" aria-label="Billboard power" aria-pressed="true">Power</button>
           <button type="button" class="index-key" data-console-key="index" aria-haspopup="dialog" aria-label="Open image index">Index</button>
-          <button type="button" class="look-key" data-look data-console-key="view">Look at display</button>
+          <button type="button" class="look-key" data-look data-console-key="view" aria-pressed="false">Look at display</button>
         </div>
         <div class="desk-controls">
           <nav class="media-bank" aria-label="Record type">
@@ -74,6 +74,7 @@
         </div>
         <p class="desk-help">Choose a record to show on the billboard.</p>
       </div>
+      <button type="button" class="view-exit" data-view-exit hidden><span aria-hidden="true">←</span> Back to controls</button>
       <div class="walk-tools" data-walk-tools hidden>
         <button type="button" class="walk-entry" data-walk-start>Walk around</button>
         <button type="button" class="walk-exit" data-walk-stop hidden>Exit walk</button>

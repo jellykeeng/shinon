@@ -150,12 +150,16 @@ body.archive-page{margin:0;background:#182423;color:var(--paper);font-family:"Ba
   position:absolute;z-index:5;bottom:clamp(12px,2.2vh,24px);left:var(--archive-gutter);
   display:flex;align-items:center;gap:13px;pointer-events:none;
 }
-.walk-tools button,.walk-pad button{
+.walk-tools button,.walk-pad button,.view-exit{
   pointer-events:auto;min-height:43px;padding:4px 13px;
   border:1px solid #8a958278;border-bottom:3px solid #171f1a;
   background:#29362eed;color:var(--paper);cursor:pointer;letter-spacing:.05em;
 }
-.walk-tools button:is(:hover,:focus-visible),.walk-pad button:is(:hover,:focus-visible){background:#526451}
+.walk-tools button:is(:hover,:focus-visible),.walk-pad button:is(:hover,:focus-visible),.view-exit:is(:hover,:focus-visible){background:#526451}
+.view-exit{
+  position:fixed;z-index:6;top:var(--portfolio-header-height,88px);left:var(--archive-gutter);
+  display:inline-flex;align-items:center;gap:.5em;min-height:44px;
+}
 .walk-help{
   margin:0;color:#e2e0ca;font-size:1rem;text-shadow:0 1px 6px #101c18,0 1px 2px #101c18;
 }

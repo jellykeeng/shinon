@@ -4,7 +4,7 @@ const speed=3.8;
 const sensitivity=.0034;
 const clamp=(n,low,high)=>Math.max(low,Math.min(high,n));
 
-export function createArchiveWalk({bounds,obstacles,portrait,reduced}){
+export function createArchiveWalk({bounds,obstacles,portrait,reduced,inspectionChanged=()=>{}}){
   const position={x:portrait?-.32:.01,y:eyeHeight,z:portrait?1.02:2.00};
   let yaw=Math.atan2(-.21-position.x,12.50+position.z);
   let pitch=Math.atan2((portrait?2.74:3.58)-eyeHeight,12.50+position.z);
@@ -22,31 +22,34 @@ export function createArchiveWalk({bounds,obstacles,portrait,reduced}){
   }
 
   function rotate(dx,dy){
-    turn=returnView=null;
-    lensTarget=1;
+    if(!dx&&!dy)return;
+    endInspection(false);
+    turn=null;
     yaw=(yaw+dx*sensitivity)%(Math.PI*2);
     pitch=clamp(pitch-dy*sensitivity,-1.23,1.23);
   }
 
+  function endInspection(restore=true){
+    if(!returnView)return false;
+    turn=restore?returnView:null;
+    returnView=null;
+    lensTarget=1;
+    inspectionChanged(false);
+    return true;
+  }
+
   function inspect(target,zoom){
-    if(returnView){
-      turn=returnView;
-      returnView=null;
-      lensTarget=1;
-      return;
-    }
+    if(endInspection())return;
     returnView={yaw,pitch};
     const dx=target[0]-position.x,dz=target[2]-position.z;
     turn={yaw:Math.atan2(dx,-dz),pitch:Math.atan2(target[1]-eyeHeight,Math.hypot(dx,dz))};
     lensTarget=zoom;
+    inspectionChanged(true);
   }
 
   function update(dt,right,forward){
     const input=Math.hypot(right,forward);
-    if(input&&returnView){
-      turn=returnView=null;
-      lensTarget=1;
-    }
+    if(input)endInspection(false);
     const easing=reduced.matches?1:1-Math.exp(-dt*13);
     if(turn){
       const angle=Math.atan2(Math.sin(turn.yaw-yaw),Math.cos(turn.yaw-yaw));
@@ -78,5 +81,5 @@ export function createArchiveWalk({bounds,obstacles,portrait,reduced}){
     camera.zoom=lens;
   }
 
-  return {position,rotate,inspect,update,aim};
+  return {position,rotate,inspect,endInspection,update,aim};
 }

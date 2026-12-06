@@ -4,7 +4,7 @@ import {cityConcreteTexture} from './city-surfaces.mjs?v=65';
 import {addOvercastSky} from './city-sky.mjs?v=65';
 import {createArchiveRoom,archiveAperture,archiveDeskOrigin,archiveRoomBounds} from './archive-room.mjs?v=86';
 import {buildBillboardConsole} from './billboard-console.mjs?v=94';
-import {createArchiveWalk} from './archive-walk.mjs?v=86';
+import {createArchiveWalk} from './archive-walk.mjs?v=101';
 import {prepareEnvironment} from './scene-preparation.mjs?v=76';
 
 const screenHeight=386;
@@ -90,7 +90,7 @@ function mountTowerDisplay(scene,concrete){
   return indicator;
 }
 
-export async function mountBillboardScene(stage,{reduced,aimChanged,roomLost,signal}){
+export async function mountBillboardScene(stage,{reduced,aimChanged,inspectionChanged,roomLost,signal}){
   const canvas=stage.querySelector('[data-city-stage]');
   const surface=stage.querySelector('[data-board-frame]');
   const windowLayer=stage.querySelector('[data-window-layer]');
@@ -128,7 +128,7 @@ export async function mountBillboardScene(stage,{reduced,aimChanged,roomLost,sig
   scene.add(transmitter.root);
   const obstacles=[...layout.obstacles,transmitter.root].map(object=>new THREE.Box3().setFromObject(object));
   const walk=createArchiveWalk({
-    bounds:archiveRoomBounds,obstacles,reduced,portrait:stage.clientWidth/stage.clientHeight<.82
+    bounds:archiveRoomBounds,obstacles,reduced,inspectionChanged,portrait:stage.clientWidth/stage.clientHeight<.82
   });
   const ray=new THREE.Raycaster();
   const middle=new THREE.Vector2();
@@ -246,6 +246,7 @@ export async function mountBillboardScene(stage,{reduced,aimChanged,roomLost,sig
       walk.inspect(center,Math.min(1.24,.965/edge));
       request();
     },
+    endInspection(){if(walk.endInspection())request();},
     aimMode(active){aiming=active;if(!active){aimed='';aimChanged('');}request();},
     aimedKey(){return aimed;},
     canPress(id){return transmitter.canReach(id,camera.position);},

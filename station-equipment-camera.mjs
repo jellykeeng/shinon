@@ -1,4 +1,4 @@
-import {cctvArrivalPose,roomPose} from './station-camera.mjs?v=93';
+import {cctvArrivalPose,roomPose,windowApproachPose,windowExitStart,windowExitEnd} from './station-camera.mjs?v=95';
 
 const mix=(a,b,t)=>a.map((value,index)=>value+(b[index]-value)*t);
 const clamp=value=>Math.min(1,Math.max(0,value));
@@ -49,6 +49,7 @@ const tours=[
   },
   {
     floor:2,
+    viewRange:[2.898,windowExitEnd],
     stops:[
       {at:2.898},
       {
@@ -63,7 +64,14 @@ const tours=[
         narrowEye:[1.24,2.60,-2.89],narrowAim:[5.20,2.39,-2.22],
         turn:[[2.22,3.42,-1.96],[2.65,2.64,-3.20]]
       },
-      {at:3.123,turn:[[1.22,2.74,-2.22],[-.87,3.55,3.85]]}
+      {
+        at:3.156,hold:3.184,
+        eye:[-1.12,1.44,-.95],aim:[-4.76,.64,-1.76],
+        narrowEye:[.25,1.65,-1.37],narrowAim:[-4.78,.64,-1.68],
+        turn:[[1.70,2.16,-.29],[-.13,1.73,.70]],
+        narrowTurn:[[1.28,2.39,-.92],[.35,1.84,.17]]
+      },
+      {at:windowExitStart,window:true,turn:[[-1.14,1.62,-1.79],[-1.77,3.32,-2.30]]}
     ]
   }
 ];
@@ -90,6 +98,7 @@ export function equipmentFrameAt(route,reduced=false){
     const stop=segment&&(segment.t<.5?segment.from:segment.to);
     if(stop?.hold)route=(stop.at+stop.hold)/2;
     else if(floor===0)route=route<.5?start:route<.88?1:1.112;
+    else if(floor===2&&route>=3.184)route=route<3.5?windowExitStart:end;
     else return null;
   }
   return Math.min(Math.floor(end*equipmentFrameRate),Math.max(Math.ceil(start*equipmentFrameRate),Math.round(route*equipmentFrameRate)));
@@ -101,10 +110,15 @@ export function cameraOnEquipment(base,route,aspect,reduced=false){
   const {floor,stops,from,to,t}=segment;
   const wide=roomPose(floor,aspect);
   const compact=ease(clamp((1.65-aspect)/(aspect<.8?.97:.84)));
-  const poseFor=stop=>stop.monitor?cctvArrivalPose(aspect):stop.eye?{
-    position:mix(stop.eye,stop.narrowEye??stop.eye,compact),
-    target:mix(stop.aim,stop.narrowAim??stop.aim,compact)
-  }:wide;
+  const poseFor=stop=>{
+    if(stop.monitor)return cctvArrivalPose(aspect);
+    if(stop.window)return windowApproachPose(aspect);
+    if(!stop.eye)return wide;
+    return {
+      position:mix(stop.eye,stop.narrowEye??stop.eye,compact),
+      target:mix(stop.aim,stop.narrowAim??stop.aim,compact)
+    };
+  };
   const start=poseFor(from),end=poseFor(to);
   // In reduced motion the camera rests at the next composition.
   const travel=reduced?Number(t>=.5):ease(t);

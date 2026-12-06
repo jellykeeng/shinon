@@ -16,6 +16,7 @@ const bases=[15.12,7.56,0];
 const cache=new Map();
 
 export const inWatchRoom=route=>route>=.89&&route<=1.12;
+export const windowExitStart=3.21,windowExitEnd=3.78;
 
 export function roomPose(index,aspect){
   const portrait=aspect<.8,b=bases[Math.min(2,index)];
@@ -35,6 +36,9 @@ export function cctvArrivalPose(aspect){
     target:mix([4.67,19.63,-2.89],[4.67,19.32,-2.40],t),
     fov,roll:0
   };
+}
+export function windowApproachPose(aspect){
+  return {position:[-1.56,3.82,-2.70],target:[-.14,3.33,-8.20],fov:roomPose(2,aspect).fov,roll:0};
 }
 export function aiPose(aspect){
   // This is the remote station's CRT portal, not the physical AI location.
@@ -120,14 +124,15 @@ function paths(aspect){
   const landed={position:[-5.094,3.7,4.294],target:[-5.544,.9,3.594],fov:aspect<.8?96:68};
   const approach=rail([console.position,[-3.2,11.66,4.6],grip.position],.42);
   const leavePole=rail([landed.position,[-4.7,3.65,5.0],relay.position],.38);
-  const exit=rail([relay.position,[0,3.35,-2.6],[0,3.3,-7.4],[0,3.0,-10.2],outside.position],.38);
+  const exitStart=windowApproachPose(aspect);
+  const exit=rail([exitStart.position,[0,3.3,-7.4],[0,3.0,-10.2],outside.position],.38);
   const pullback=rail([ai.position,[3.27,19.66,-2.49],monitor.position],.25);
-  const result={approach3,leavePole2,grip3,landed2,approach,leavePole,exit,pullback,grip,landed,cctv,console,relay,outside,ai,monitor};cache.set(key,result);if(cache.size>8)cache.delete(cache.keys().next().value);return result;
+  const result={approach3,leavePole2,grip3,landed2,approach,leavePole,exit,exitStart,pullback,grip,landed,cctv,console,relay,outside,ai,monitor};cache.set(key,result);if(cache.size>8)cache.delete(cache.keys().next().value);return result;
 }
 export function stationPose(route,aspect,{intro=1,reduced=false}={}){
   const r=Math.max(0,Math.min(4,route)),p=paths(aspect);let pose;
   const chapter=Math.round(r);
-  if(reduced)pose=chapter===0?p.ai:r<1?p.monitor:roomPose(chapter-1,aspect);
+  if(reduced)pose=chapter===0?p.ai:r<1?p.monitor:r>=windowExitStart&&chapter===3?p.exitStart:roomPose(chapter-1,aspect);
   else if(r<1){
     const t=smoother((r-.48)/.40),d=t*p.pullback.length;
     pose={position:p.pullback.point(d),target:mix(p.ai.target,p.monitor.target,t),fov:p.monitor.fov,roll:0};
@@ -144,7 +149,7 @@ export function stationPose(route,aspect,{intro=1,reduced=false}={}){
         const t=smoother((u-.34)/.38),position=mix(p.grip.position,p.landed.position,t);
         pose={position,target:add(position,[-.45,-2.8,-.7]),fov:p.grip.fov,roll:Math.sin(Math.PI*t)*.012,travel:'pole-2-to-1'};
       }else pose=walking(p.leavePole,(u-.72)/.28,p.landed,p.relay,{gait:.038});
-    }else pose={...walking(p.exit,clamp((f-.12)/.66),p.relay,p.outside,{gait:.025,lookAhead:2.2}),travel:'north-window-exit'};
+    }else pose={...walking(p.exit,clamp((r-windowExitStart)/(windowExitEnd-windowExitStart)),p.exitStart,p.outside,{gait:.025,lookAhead:2.2}),travel:'north-window-exit'};
   }
   if(intro>=1||reduced)return {...pose,door:1};
   // The city camera handles the opening. Station fixtures stay operational.

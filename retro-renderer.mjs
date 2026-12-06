@@ -1,14 +1,14 @@
 import * as THREE from './assets/vendor/three.module.min.js';
 import {createTrafficModel} from './traffic.mjs';
 import {addOvercastSky,CITY_FOG} from './city-architecture.mjs?v=65';
-import {createStationInterior} from './station-interior.mjs?v=65';
+import {createStationInterior} from './station-interior.mjs?v=95';
 import {prepareEnvironment,yieldToPaint} from './scene-preparation.mjs?v=65';
 import {recordSurface} from './station-records-data.mjs?v=47';
 import {archivePose,archiveItems,mainFilmScreen,filmControls} from './station-archive-data.mjs?v=48';
 import {createScreenMedia} from './station-screen-media.mjs?v=48';
 import {createStationCctv} from './station-cctv.mjs?v=65';
-import {stationPose,cityAiPose,cityPrologueMix} from './station-camera.mjs?v=93';
-import {cameraOnEquipment} from './station-equipment-camera.mjs?v=93';
+import {stationPose,cityAiPose,cityPrologueMix} from './station-camera.mjs?v=95';
+import {cameraOnEquipment} from './station-equipment-camera.mjs?v=95';
 import {createCityAIRobot,batchAsset,CITY_SCALE,CITY_AI_POSITION} from './ai-terminal.mjs?v=27';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));

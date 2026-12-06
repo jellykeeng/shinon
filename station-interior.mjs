@@ -3,6 +3,12 @@ import {yieldToPaint} from './scene-preparation.mjs?v=65';
 import {createStationLandscape} from './station-landscape.mjs?v=27';
 import {cctvRowRise,cctvScale,cctvOrigin,cctvPosition,screenCenters,mainFilmScreen,filmControls,drawPowerMark} from './station-archive-data.mjs?v=44';
 import {manualStand,operatorManual} from './station-records-data.mjs?v=47';
+
+const workbenchPhotographs=[
+  {name:'The station beneath the skyline',file:'workbench-station',z:-.16,width:1.48,ratio:1672/941,lean:22},
+  {name:'Red, Yellow and Green',file:'workbench-crew',z:-1.62,width:1.58,ratio:1.5,lean:25},
+  {name:'City crossroads',file:'workbench-crossroads',z:-3.04,width:1.33,ratio:1672/941,lean:29}
+];
 /* Original SHINON shell and exact original equipment layout.
  * Source coordinates are Z-up metres; the website uses Y-up at 2.8 units/metre.
  * No visibility swaps, character meshes or extra practical fixtures.
@@ -37,11 +43,16 @@ export async function createStationInterior(THREE, {screenTexture,anisotropy=1,d
   const finishPaths=[source.textures[0],...['enamel','concrete','floor','hardware'].map(
     name=>`./assets/station/finish-${name}.webp`
   )];
-  const textures=await Promise.all(finishPaths.map(async path=>{
-    const texture=filterTexture(await textureLoader.loadAsync(url(path).href));
-    texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
-    return texture;
-  }));
+  const [textures,photographTextures]=await Promise.all([
+    Promise.all(finishPaths.map(async path=>{
+      const texture=filterTexture(await textureLoader.loadAsync(url(path).href));
+      texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+      return texture;
+    })),
+    Promise.all(workbenchPhotographs.map(async ({file})=>
+      filterTexture(await textureLoader.loadAsync(url('./assets/records/'+file+'.webp').href))
+    ))
+  ]);
   const hardwareFinish=new Set([2,3,6,13,25]);
   const sourceMaterials = new Map();
   const linearColor = rgb => new THREE.Color().setRGB(rgb[0],rgb[1],rgb[2],THREE.LinearSRGBColorSpace);
@@ -350,6 +361,27 @@ export async function createStationInterior(THREE, {screenTexture,anisotropy=1,d
   }
   await yieldToPaint();
   await mergeStatic(dressing);
+
+  const rim=material('#514638'),mount=material('#d0c2a2');
+  workbenchPhotographs.forEach(({name,z,width,ratio,lean},index)=>{
+    const height=width/ratio,frameHeight=height+.14,depth=.074;
+    const tilt=THREE.MathUtils.degToRad(lean);
+    const frame=new THREE.Group();
+    frame.name='Framed print at the base of the 1F workbench / '+name;
+    // The lower edge rests on the tiles. The upper back edge meets the
+    // front of the existing workbench cabinet.
+    const cabinetFace=-4.984;
+    frame.position.set(cabinetFace+frameHeight*Math.sin(tilt)+depth*.5*Math.cos(tilt),depth*.5*Math.sin(tilt),z);
+    frame.rotation.y=Math.PI/2;
+    const panel=new THREE.Group();
+    panel.rotation.x=-tilt;
+    frame.add(panel);
+    box(panel,width+.14,frameHeight,depth,rim,0,frameHeight/2,0,.012);
+    box(panel,width+.072,height+.072,.009,mount,0,frameHeight/2,depth/2+.002,.003);
+    const print=new THREE.MeshLambertMaterial({color:0xf3ead5,map:photographTextures[index]});
+    mesh(panel,new THREE.PlaneGeometry(width,height),print,0,frameHeight/2,depth/2+.009).castShadow=false;
+    dressing.add(frame);
+  });
   const shadeMap=makeCanvas(64),shadeCtx=shadeMap.getContext('2d');
   const contact=shadeCtx.createRadialGradient(32,32,6,32,32,31);
   contact.addColorStop(0,'#1a221fa3');

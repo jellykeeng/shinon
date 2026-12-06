@@ -1,4 +1,4 @@
-import {cityAiPose, stationPose} from './station-camera.mjs?v=93';
+import {cityAiPose, stationPose, windowExitStart} from './station-camera.mjs?v=95';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const smooth = value => {
@@ -8,9 +8,9 @@ const smooth = value => {
 
 // Give the equipment captions time to read while the room and its controls stay in view.
 export function roomScrollProgress(chapter, progress) {
-  const readThrough = [0, .49, .30, .36][chapter];
+  const readThrough = [0, .49, .30, .51][chapter];
   if (!readThrough) return progress;
-  const hold = chapter === 1 ? .12 : .105;
+  const hold = [.0, .12, .105, windowExitStart-3][chapter];
   if (progress <= readThrough) return hold * progress / readThrough;
   return hold + (1 - hold) * (progress - readThrough) / (1 - readThrough);
 }

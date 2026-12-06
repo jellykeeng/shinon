@@ -1,8 +1,8 @@
 import {createEntranceFilm} from './entrance-film.mjs?v=67';
-import {createRouteFollower,inWatchRoom} from './station-camera.mjs?v=93';
-import {equipmentFrameAt} from './station-equipment-camera.mjs?v=93';
+import {createRouteFollower,inWatchRoom} from './station-camera.mjs?v=95';
+import {equipmentFrameAt,equipmentFrameRate,equipmentRanges} from './station-equipment-camera.mjs?v=95';
 import {createSignalEntrance} from './signal-entry.mjs?v=81';
-import {createStoryMotion,roomScrollProgress} from './story-motion.mjs?v=93';
+import {createStoryMotion,roomScrollProgress} from './story-motion.mjs?v=95';
 import {createStationArchive} from './station-archive.mjs?v=93';
 import {createStationRecords} from './station-records.mjs?v=93';
 const $=selector=>document.querySelector(selector),$$=selector=>[...document.querySelectorAll(selector)];
@@ -184,13 +184,14 @@ async function queueScene(){
   if(sceneReady||sceneQueued)return;
   sceneQueued=true;
   try{
-    const {createRetroRenderer}=await import('./retro-renderer.mjs?v=93');
+    const {createRetroRenderer}=await import('./retro-renderer.mjs?v=95');
     model=await createRetroRenderer(modelCanvas,{reduced:reduced.matches});
     model?.setState(state);
   }catch(error){console.warn('Using the matching render fallback.',error);}
   sceneReady=true;
 }
 let equipmentFrames,loadingEquipment;
+const relayFirstFrame=Math.ceil(equipmentRanges[2][0]*equipmentFrameRate);
 function loadRouteImage(url,keep){
   const item=loadFilmImage(url);
   if(filmCache.size>36){
@@ -203,7 +204,7 @@ function loadRouteImage(url,keep){
 function paintEquipmentFrame(route,layout){
   const number=equipmentFrameAt(route,reduced.matches);
   if(number===null)return false;
-  loadingEquipment??=fetch(asset('assets/station-views/equipment/poses.json?v=93'))
+  loadingEquipment??=fetch(asset('assets/station-views/equipment/poses.json?v=95'))
     .then(response=>response.ok?response.json():null)
     .then(data=>{equipmentFrames=data;})
     .catch(()=>{equipmentFrames=null;});
@@ -212,7 +213,7 @@ function paintEquipmentFrame(route,layout){
   const source=index=>reel.frames[index]?.source??index;
   const pose=reel.frames[source(number)];
   if(!pose)return false;
-  const frameUrl=number=>asset(`assets/station-views/equipment/${layout}-${number}.webp?v=93`);
+  const frameUrl=number=>asset(`assets/station-views/equipment/${layout}-${number}.webp?v=${number>=relayFirstFrame?95:93}`);
   const url=frameUrl(source(number));
   if(filmCache.get(url)?.failed)return false;
   if(filmWanted===url)return true;

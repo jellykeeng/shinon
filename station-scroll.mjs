@@ -45,17 +45,21 @@ export function createTourScroll() {
 
 export function createScrollStop() {
   const exitDuration = 1450;
+  const readGrace = 650;
+  const onwardDistance = 18;
   let phase = 'approach';
   let previous = 0;
   let photoY = 0;
-  let settled = false;
+  let settledAt = null;
+  let onward = 0;
   let queuedExit = false;
   let exitStarted = 0;
 
   function reset(position) {
     phase = 'approach';
     previous = position;
-    settled = false;
+    settledAt = null;
+    onward = 0;
     queuedExit = false;
   }
 
@@ -68,6 +72,7 @@ export function createScrollStop() {
   return {
     get active() { return phase !== 'approach'; },
     get exiting() { return phase === 'leaving'; },
+    get position() { return previous; },
     limit(target, photoPosition, outsidePosition, direct, now, reduced = false) {
       photoY = photoPosition;
       if (direct) {
@@ -95,14 +100,13 @@ export function createScrollStop() {
       return target;
     },
     displayed(position, now) {
-      if (phase !== 'held') return false;
-      const wasSettled = settled;
-      settled = Math.abs(position - photoY) < 2;
-      if (settled && queuedExit) {
+      if (phase !== 'held' || settledAt !== null || Math.abs(position - photoY) >= 2) return false;
+      settledAt = now;
+      if (queuedExit) {
         startExit(now);
         return false;
       }
-      return settled && !wasSettled;
+      return true;
     },
     input(direction, fresh, now) {
       if (phase === 'approach') return false;
@@ -110,9 +114,14 @@ export function createScrollStop() {
         reset(previous);
         return false;
       }
-      if (phase === 'held' && fresh) {
-        if (settled) startExit(now);
-        else queuedExit = true;
+      if (phase === 'held') {
+        // Another gesture may arrive before the previous wheel momentum has
+        // gone quiet. After a short reading pause, allow sustained input too.
+        if (settledAt !== null && now - settledAt >= readGrace) onward += direction;
+        if (fresh || onward >= onwardDistance) {
+          if (settledAt !== null) startExit(now);
+          else queuedExit = true;
+        }
       }
       return true;
     }

@@ -1,6 +1,6 @@
 import {createEntranceFilm} from './entrance-film.mjs?v=67';
 import {inWatchRoom,windowExitEnd} from './station-camera.mjs?v=95';
-import {createScrollStop,createTourScroll} from './station-scroll.mjs?v=104';
+import {createScrollStop,createTourScroll} from './station-scroll.mjs?v=105';
 import {equipmentFrameAt,equipmentFrameRate,equipmentRanges} from './station-equipment-camera.mjs?v=95';
 import {createSignalEntrance} from './signal-entry.mjs?v=81';
 import {createStoryMotion,repairPhotoScroll,roomScrollProgress} from './story-motion.mjs?v=104';
@@ -98,7 +98,7 @@ let pointer=[0,0],lastScroll=scrollY,velocity=0,lastFrame=performance.now(),acti
 const tourScroll=createTourScroll();
 const photoStop=createScrollStop();
 let firstRoute=true,sectionJumpUntil=0;
-let lastWheelAt=-Infinity,photoTouchY=null;
+let lastWheelAt=-Infinity,photoTouchY=null,lastNativeY=scrollY;
 const tourPaused=()=>entrance?.active||stationRecords.manualOpen||stationArchive?.active||document.querySelector('dialog[open]');
 function clearWheel(){
   tourScroll.clearWheel();
@@ -107,6 +107,13 @@ function clearWheel(){
 function sectionJump(){
   tourScroll.clearWheel();
   sectionJumpUntil=performance.now()+900;
+}
+function handlePhotoScroll(delta,fresh,now){
+  if(!photoStop.active)return false;
+  const position=photoStop.position;
+  photoStop.input(delta,fresh,now);
+  if(delta<0&&scrollY>position+1)scrollTo({top:position,behavior:'instant'});
+  return true;
 }
 if(modelCanvas){
   window.addEventListener('wheel',event=>{
@@ -118,11 +125,7 @@ if(modelCanvas){
     // Momentum events belong to the original gesture even after the camera stops.
     const fresh=now-lastWheelAt>210;
     lastWheelAt=now;
-    if(photoStop.input(delta,fresh,now)){
-      if(event.cancelable)event.preventDefault();
-      tourScroll.clearWheel();
-      return;
-    }
+    if(handlePhotoScroll(delta,fresh,now))return;
     if(!event.cancelable||reduced.matches)return;
     const page=document.scrollingElement;
     if(delta<0?scrollY<=0:scrollY>=page.scrollHeight-page.clientHeight-1){
@@ -146,7 +149,7 @@ if(modelCanvas){
     const delta=photoTouchY-event.touches[0].clientY;
     if(Math.abs(delta)<12)return;
     photoTouchY=null;
-    photoStop.input(delta,true,performance.now());
+    handlePhotoScroll(delta,true,performance.now());
   },{passive:true});
   window.addEventListener('touchend',()=>photoTouchY=null,{passive:true});
   window.addEventListener('touchcancel',()=>photoTouchY=null,{passive:true});
@@ -155,9 +158,16 @@ if(modelCanvas){
     if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||tourPaused()||event.target?.closest?.('button,input,textarea,select,[contenteditable]'))return;
     if(event.key==='Home'||event.key==='End'){sectionJump();return;}
     const direction=event.key==='ArrowDown'||event.key==='PageDown'?1:event.key==='ArrowUp'||event.key==='PageUp'?-1:event.key===' '?event.shiftKey?-1:1:0;
-    if(direction&&photoStop.input(direction,!event.repeat,performance.now()))event.preventDefault();
+    if(direction)handlePhotoScroll(direction,!event.repeat,performance.now());
   });
-  document.addEventListener('visibilitychange',clearWheel);
+  document.addEventListener('visibilitychange',()=>{
+    clearWheel();
+    lastWheelAt=-Infinity;
+    lastNativeY=scrollY;
+  });
+  $('[data-photo-continue]')?.addEventListener('click',event=>{
+    if(handlePhotoScroll(1,true,performance.now()))event.preventDefault();
+  });
 }
 document.addEventListener('pointermove',event=>{if(event.pointerType==='mouse'&&!drag)pointer=[event.clientX/innerWidth-.5,event.clientY/innerHeight-.5];},{passive:true});
 document.addEventListener('pointerleave',()=>pointer=[0,0]);
@@ -419,6 +429,13 @@ function frame(now){
   queueScene();
   const paused=tourPaused();
   const direct=firstRoute||paused||now<sectionJumpUntil;
+  const nativeY=scrollY;
+  const nativeDelta=nativeY-lastNativeY;
+  lastNativeY=nativeY;
+  if(!direct&&photoStop.active&&!photoStop.exiting){
+    if(nativeDelta>1)photoStop.input(nativeDelta,false,now);
+    if(nativeDelta< -1&&nativeY<photoStop.position)photoStop.input(nativeDelta,false,now);
+  }
   const leaving=photoStop.exiting&&!direct;
   const page=document.scrollingElement;
   const maxScroll=page.scrollHeight-page.clientHeight;
@@ -426,9 +443,12 @@ function frame(now){
   const photoY=Math.round(repairTop+(outsideY-repairTop)*repairPhotoScroll);
   if(paused||reduced.matches||photoStop.active)tourScroll.clearWheel();
   const step=paused||reduced.matches||photoStop.active?0:tourScroll.wheelStep(dt,innerHeight);
-  const target=photoStop.limit(clamp(scrollY+step,0,maxScroll),photoY,outsideY,direct,now,reduced.matches);
-  if(Math.abs(target-scrollY)>.5)scrollTo({top:target,behavior:'instant'});
-  const displayY=tourScroll.follow(leaving?target:scrollY,dt,innerHeight,direct||reduced.matches||leaving);
+  const target=photoStop.limit(clamp(nativeY+step,0,maxScroll),photoY,outsideY,direct,now,reduced.matches);
+  const cameraOwned=photoStop.active||leaving;
+  // The photo stop holds the camera rather than resetting the browser scroll
+  // every frame. Align the page with the ending once the walk has finished.
+  if((!cameraOwned||leaving&&!photoStop.exiting)&&Math.abs(target-nativeY)>.5)scrollTo({top:target,behavior:'instant'});
+  const displayY=tourScroll.follow(cameraOwned?target:scrollY,dt,innerHeight,direct||reduced.matches||leaving);
   if(photoStop.displayed(displayY,now))announce('Scroll again to go outside.');
   firstRoute=false;
   const scrollDelta=displayY-lastScroll;lastScroll=displayY;velocity+=(clamp(scrollDelta,-30,30)-velocity)*(1-Math.exp(-dt/100));

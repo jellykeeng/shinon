@@ -8,6 +8,7 @@ import {archivePose,archiveItems,mainFilmScreen,filmControls} from './station-ar
 import {createScreenMedia} from './station-screen-media.mjs?v=48';
 import {createStationCctv} from './station-cctv.mjs?v=65';
 import {stationPose,cityAiPose,cityPrologueMix} from './station-camera.mjs?v=44';
+import {cameraOnEquipment} from './station-equipment-camera.mjs?v=91';
 import {createCityAIRobot,batchAsset,CITY_SCALE,CITY_AI_POSITION} from './ai-terminal.mjs?v=27';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -196,7 +197,8 @@ export async function createRetroRenderer(canvas,{reduced=false,poster=false}={}
   }
   function draw(time,{object=0,route=object,progress=0,pointer=[0,0],velocity=0,cityOpen=false,dragging=false,intro=1,entryLight=null,archiveCapture=null,walkPose=null}={}){
     const dt=lastTime?Math.min(.1,(time-lastTime)/1000):1/60;lastTime=time;index=Math.max(0,Math.min(2,Math.round(route)-1));
-    let pose=walkPose||stationPose(route,width/height,{intro,reduced});
+    const aspect=width/height;
+    let pose=walkPose||cameraOnEquipment(stationPose(route,aspect,{intro,reduced}),route,aspect,reduced);
     if(archiveCapture){
       const item=archiveItems.find(item=>item.id===archiveCapture.id)||archiveItems[0];
       screenMedia.set({open:true});screenMedia.update(time,{immediate:true});

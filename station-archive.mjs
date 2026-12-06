@@ -1,6 +1,7 @@
 import {archiveItems,archivePaths,archiveHome,archiveAsset,firstItemForScreen,mainFilmScreen,screenTitles,archivePose,filmControls,drawPowerMark} from './station-archive-data.mjs?v=48';
 import {createStationFilm} from './station-film.mjs?v=36';
 import {pinSurface} from './station-projection.mjs?v=40';
+import {placeInEquipmentView} from './station-equipment-camera.mjs?v=91';
 
 export function createStationArchive({reduced,getModel,ready,onActivate=()=>{},sound=()=>{}}){
   const items=archiveItems,byId=id=>items.findIndex(item=>item.id===id),wrap=i=>(i+items.length)%items.length;
@@ -131,11 +132,12 @@ export function createStationArchive({reduced,getModel,ready,onActivate=()=>{},s
     const key=phase==='focused'?`${layout}-${items[index].id}${zoom?'-close':''}`:`${layout}-overview`;
     return projectionData?.[key];
   }
-  function projectionFor(screen){
+  function projectionFor(screen,view=null){
     const model=getModel();if(model)return model.projectScreen(screen);
     const pose=fallbackPose(),value=pose?.screens?.[screen];if(!value)return null;
     const scale=Math.max(innerWidth/pose.width,innerHeight/pose.height),ox=(innerWidth-pose.width*scale)/2,oy=(innerHeight-pose.height*scale)/2;
-    return {...value,corners:value.corners.map(p=>({x:p.x*scale+ox,y:p.y*scale+oy,z:p.z}))};
+    const corners=value.corners.map(p=>placeInEquipmentView({x:p.x*scale+ox,y:p.y*scale+oy,z:p.z},view));
+    return {...value,corners,visible:value.visible&&corners.some(point=>point.x>0&&point.x<innerWidth&&point.y>0&&point.y<innerHeight)};
   }
   function controlPoint(name){
     const model=getModel();if(model)return model.projectFilmControl(name);
@@ -191,10 +193,10 @@ export function createStationArchive({reduced,getModel,ready,onActivate=()=>{},s
       }
       panel.style.setProperty('--archive-ui',phase==='focused'?Math.min(1,(now-focusedAt)/700):0);
     },
-    layout(route){
+    layout(route,view){
       layoutFilm();
       for(const button of buttons){
-        const projection=projectionFor(Number(button.dataset.archiveScreen)),visible=Math.abs(route-1)<.11&&phase!=='closing'&&projection?.visible;
+        const projection=projectionFor(Number(button.dataset.archiveScreen),phase==='focused'?null:view),visible=Math.abs(route-1)<.11&&phase!=='closing'&&projection?.visible;
         button.hidden=!visible;if(!visible)continue;
         const xs=projection.corners.map(p=>p.x),ys=projection.corners.map(p=>p.y),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
         button.style.left=x+'px';button.style.top=y+'px';button.style.width=w+'px';button.style.height=h+'px';button.style.clipPath='polygon('+projection.corners.map(p=>`${(p.x-x)/w*100}% ${(p.y-y)/h*100}%`).join(',')+')';button.style.transform='none';button.title=screenTitles[Number(button.dataset.archiveScreen)];

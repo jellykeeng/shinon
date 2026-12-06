@@ -1,6 +1,7 @@
 import {stationPose} from './station-camera.mjs?v=27';
 import {manualStand,operatorManual,recordSurface} from './station-records-data.mjs?v=47';
 import {pinSurface} from './station-projection.mjs?v=40';
+import {placeInEquipmentView} from './station-equipment-camera.mjs?v=91';
 import {mountPaperTurn} from './manual-paper-turn.mjs?v=61';
 
 const picture = (name,alt,width=820,height=343,format='png') => `
@@ -112,7 +113,7 @@ const recordsMarkup = `
     </div>
   </dialog>`;
 
-function fallbackProjection(route) {
+function fallbackProjection(route,view) {
   const w=innerWidth,h=innerHeight;
   const [frameW,frameH]=w/h<.8?[390,844]:[1280,720];
   const {position,target,fov}=stationPose(route,frameW/frameH);
@@ -125,7 +126,7 @@ function fallbackProjection(route) {
   return point=>{
     const relative=point.map((value,i)=>value-position[i]);
     const depth=dot(relative,forward);
-    return {x:w/2+zoom*dot(relative,right)/depth,y:h/2-zoom*dot(relative,up)/depth,depth};
+    return placeInEquipmentView({x:w/2+zoom*dot(relative,right)/depth,y:h/2-zoom*dot(relative,up)/depth,depth},view);
   };
 }
 
@@ -402,7 +403,7 @@ export function createStationRecords({reduced,sound}) {
 
   return {
     get manualOpen(){return manual.open;},
-    layout(route,{model,active}){
+    layout(route,{model,view,active}){
       let surface=null,project=null;
       if(active&&!firstSpreadPrepared){
         firstSpreadPrepared=true;
@@ -412,7 +413,7 @@ export function createStationRecords({reduced,sound}) {
       if(active&&Math.abs(route-record.floor)<.105) {
         if(model)surface=model.projectRecord(record);
         else{
-          project=fallbackProjection(route);
+          project=fallbackProjection(route,view);
           surface=recordSurface(record).map(project);
         }
       }

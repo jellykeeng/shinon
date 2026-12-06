@@ -5,14 +5,24 @@ const smooth = value => {
   const t = clamp(value);
   return t * t * (3 - 2 * t);
 };
+const readThrough = [0, .49, .30, .51];
+const hold = [0, .12, .105, windowExitStart - 3];
+const repairPhotoDwell = .28;
+// Route 3.17 is in the middle of the existing photograph pose.
+const repairPhotoAt = (3.17 - 3) * readThrough[3] / hold[3];
 
 // Give the equipment captions time to read while the room and its controls stay in view.
 export function roomScrollProgress(chapter, progress) {
-  const readThrough = [0, .49, .30, .51][chapter];
-  if (!readThrough) return progress;
-  const hold = [.0, .12, .105, windowExitStart-3][chapter];
-  if (progress <= readThrough) return hold * progress / readThrough;
-  return hold + (1 - hold) * (progress - readThrough) / (1 - readThrough);
+  if (chapter === 3) {
+    // Insert extra scroll distance at the photo without retiming its approach or exit.
+    const distance = progress * (1 + repairPhotoDwell);
+    progress = distance < repairPhotoAt ? distance : Math.max(repairPhotoAt, distance - repairPhotoDwell);
+  }
+  const read = readThrough[chapter];
+  if (!read) return progress;
+  const stop = hold[chapter];
+  if (progress <= read) return stop * progress / read;
+  return stop + (1 - stop) * (progress - read) / (1 - read);
 }
 
 function roomCaptionOpacity(route, start, end) {
@@ -59,6 +69,7 @@ function translate(element, offset, amount) {
 
 export function createStoryMotion({reduced}) {
   const root = document.documentElement;
+  root.style.setProperty('--repair-scroll-scale', String(1 + repairPhotoDwell));
   const articles = [...document.querySelectorAll('[data-story]')].map(article => ({
     article,
     index: Number(article.dataset.story),

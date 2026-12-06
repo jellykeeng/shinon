@@ -5,6 +5,20 @@ const smooth = value => {
   const t = clamp(value);
   return t * t * (3 - 2 * t);
 };
+
+// Give the equipment captions time to read while the room and its controls stay in view.
+export function roomScrollProgress(chapter, progress) {
+  const readThrough = [0, .34, .30, .36][chapter];
+  if (!readThrough) return progress;
+  const hold = .105;
+  if (progress <= readThrough) return hold * progress / readThrough;
+  return hold + (1 - hold) * (progress - readThrough) / (1 - readThrough);
+}
+
+function roomCaptionOpacity(route, start, end) {
+  const fade = Math.min(.009, (end - start) * .23);
+  return smooth((route - start) / fade) * smooth((end - route) / fade);
+}
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const subtract = (a, b) => a.map((value, index) => value - b[index]);
 const unit = vector => {
@@ -45,7 +59,11 @@ function translate(element, offset, amount) {
 
 export function createStoryMotion({reduced}) {
   const root = document.documentElement;
-  const articles = [...document.querySelectorAll('[data-story]')];
+  const articles = [...document.querySelectorAll('[data-story]')].map(article => ({
+    article,
+    index: Number(article.dataset.story),
+    range: article.dataset.storyRange?.split(' ').map(Number)
+  }));
   const openingLead = document.querySelector('.opening-lead');
   const outside = document.querySelector('.outside-copy');
   let previousRoute, previousMotion, width, height, arrivalAnchor, anchors = [];
@@ -81,11 +99,10 @@ export function createStoryMotion({reduced}) {
 
       let captionStrength = 0;
       let opening = 0;
-      for (const article of articles) {
-        const index = Number(article.dataset.story);
+      for (const {article, index, range} of articles) {
         const alpha = index === 0
           ? 1 - smooth((route - .17) / .31)
-          : smooth((route - index + .27) / .23) * (1 - smooth((route - index - .12) / .23));
+          : roomCaptionOpacity(route, ...range);
         if (index === 0) opening = alpha;
         article.hidden = alpha < .001;
         article.inert = alpha < .4;

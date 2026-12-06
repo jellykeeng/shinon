@@ -1,7 +1,7 @@
 import {createEntranceFilm} from './entrance-film.mjs?v=67';
 import {createRouteFollower} from './station-camera.mjs?v=44';
 import {createSignalEntrance} from './signal-entry.mjs?v=81';
-import {createStoryMotion} from './story-motion.mjs?v=88';
+import {createStoryMotion,roomScrollProgress} from './story-motion.mjs?v=90';
 import {createStationArchive} from './station-archive.mjs?v=88';
 import {createStationRecords} from './station-records.mjs?v=82';
 const $=selector=>document.querySelector(selector),$$=selector=>[...document.querySelectorAll(selector)];
@@ -277,7 +277,11 @@ function frame(now){
   }
   queueScene();
   const scrollDelta=scrollY-lastScroll;lastScroll=scrollY;velocity+=(clamp(scrollDelta,-30,30)-velocity)*(1-Math.exp(-dt/100));
-  let route=0;for(let i=0;i<scenes.length-1;i++){const start=scenes[i].offsetTop,end=scenes[i+1].offsetTop;if(scrollY>=start)route=i+clamp((scrollY-start)/(end-start));}
+  let route=0;
+  for(let i=0;i<scenes.length-1;i++){
+    const start=scenes[i].offsetTop,end=scenes[i+1].offsetTop;
+    if(scrollY>=start)route=i+roomScrollProgress(i,clamp((scrollY-start)/(end-start)));
+  }
   route=clamp(route,0,4);
   if(firstRoute||(!sceneReady&&location.hash)||reduced.matches){routeFollower.reset(route);firstRoute=false;}
   route=routeFollower.step(route,dt);activeChapter=Math.round(route);activeScene=activeChapter-1;

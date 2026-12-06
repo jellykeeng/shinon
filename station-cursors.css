@@ -1,0 +1,21 @@
+@media (hover: hover) and (pointer: fine) {
+  .home-page, .archive-page {
+    --cursor-signal: url("./assets/cursors/signal-pointer.png") 2 2;
+    --cursor-signal-ready: url("./assets/cursors/signal-pointer-ready.png") 2 2;
+    --cursor-signal-held: url("./assets/cursors/signal-pointer-held.png") 2 2;
+    cursor: var(--cursor-signal), auto;
+  }
+  :is(.home-page, .archive-page) :is(a[href], button:enabled, [role="button"], input[type="range"]:enabled):not(.manual-corner, [aria-disabled="true"]) {
+    cursor: var(--cursor-signal-ready), pointer;
+  }
+  :is(.home-page, .archive-page) :is(a[href], button:enabled, [role="button"], input[type="range"]:enabled):active:not(.manual-corner, [aria-disabled="true"]) {
+    cursor: var(--cursor-signal-held), pointer;
+  }
+  .has-webgl.is-walking:not(.is-locked) .city-stage {
+    cursor: var(--cursor-signal), grab;
+  }
+  .has-webgl.is-walking:not(.is-locked) .city-stage.is-dragging {
+    cursor: var(--cursor-signal-held), grabbing;
+  }
+  .manual-leaf { cursor: text; }
+}

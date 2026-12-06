@@ -1,0 +1,49 @@
+{
+  "mainFilm": {
+    "src": "assets/films/operator-training.mp4?v=37",
+    "poster": "assets/films/operator-training-poster.webp?v=32",
+    "title": "Main film",
+    "durationTargetSeconds": 60,
+    "durationMaxSeconds": 120
+  },
+  "shorts": [
+    {
+      "id": "short-1",
+      "src": "assets/films/short-01-signal-to-logo.mp4",
+      "poster": "assets/films/short-01-signal-to-logo-poster.webp",
+      "title": "Signal to Logo"
+    },
+    {
+      "id": "short-2",
+      "src": "assets/films/short-02-headset-out.mp4",
+      "poster": "assets/films/short-02-headset-out-poster.webp",
+      "title": "Headset Out"
+    },
+    {
+      "id": "short-3",
+      "src": "assets/films/short-03-your-turn.mp4",
+      "poster": "assets/films/short-03-your-turn-poster.webp",
+      "title": "Your Turn"
+    }
+  ],
+  "gifs": [
+    {
+      "id": "gif-1",
+      "src": "assets/records/city-traffic.gif",
+      "alt": "Vehicles cross a stacked expressway in the city.",
+      "title": "City traffic"
+    },
+    {
+      "id": "gif-2",
+      "src": "assets/records/signal-console.gif",
+      "alt": "A hand selects a white road key before pressing the green signal button.",
+      "title": "Signal console"
+    },
+    {
+      "id": "gif-3",
+      "src": "assets/records/cctv-broadcast.gif",
+      "alt": "The recruitment robot appears on the center CRT in the monitoring room.",
+      "title": "CCTV broadcast"
+    }
+  ]
+}

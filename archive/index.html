@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Archive — SHINON</title>
+  <meta name="description" content="Operate the archive alone from a city broadcast office and send records to the tower display.">
+  <meta name="theme-color" content="#18272e">
+  <link rel="canonical" href="https://jellykeeng.github.io/shinon/archive/">
+  <link rel="stylesheet" href="../archive-loader.css?v=78">
+  <link rel="stylesheet" href="../city-billboard.css?v=86">
+  <link rel="stylesheet" href="../portfolio-header.css?v=81">
+  <link rel="stylesheet" href="../typography.css?v=75">
+  <link rel="stylesheet" href="../station-cursors.css?v=84">
+  <script type="module" src="../city-billboard.mjs?v=89"></script>
+  <noscript><style>.archive-loader { display: none }</style></noscript>
+</head>
+<body class="archive-page" id="archive-top">
+  <a class="skip-link" href="#archive-main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="../#brand-story" aria-label="SHINON home"><img src="../assets/wordmark.webp" alt="SHINON" width="776" height="190"></a>
+    <a class="archive-control-link" href="./" aria-current="page"><span class="archive-control-text"><span>Archive Control</span><span aria-hidden="true">Archive Control</span></span></a>
+  </header>
+  <div class="archive-loader" data-archive-loader role="status">
+    <div class="archive-tuner">
+      <div class="archive-tuner-body" aria-hidden="true">
+        <div class="archive-tuner-glass">
+          <div class="archive-city-feed" data-archive-feed><img src="../assets/records/billboard-city.webp" alt=""></div>
+          <div class="archive-tuner-shutters"><span></span><span></span><span></span></div>
+        </div>
+        <span class="archive-tuner-dial"></span>
+      </div>
+      <div class="archive-tuner-caption">
+        <img src="../assets/wordmark.webp" width="91" height="22" alt="">
+        <p>Acquiring signal</p>
+      </div>
+    </div>
+  </div>
+  <main id="archive-main" aria-busy="true">
+    <section class="billboard-view" data-billboard tabindex="0" aria-label="Single-player station archive" aria-describedby="board-controls-help">
+      <canvas class="city-stage" data-city-stage aria-hidden="true"></canvas>
+      <div class="city-shade" aria-hidden="true"></div>
+      <div class="window-view" data-window-layer>
+        <div class="billboard-frame" data-board-frame>
+          <div class="billboard-glass" data-board-screen aria-label="Billboard display">
+            <div class="billboard-picture" data-board-picture>
+              <span class="billboard-unavailable">Standby</span>
+            </div>
+            <span class="billboard-scan" aria-hidden="true"></span>
+          </div>
+        </div>
+      </div>
+      <div class="broadcast-board" aria-label="Billboard controller">
+        <div class="desk-name">
+          <h1>Archive</h1>
+          <button type="button" class="power-key" data-power data-console-key="power" aria-label="Billboard power" aria-pressed="true">Power</button>
+          <button type="button" class="look-key" data-look data-console-key="view">Look at display</button>
+        </div>
+        <div class="desk-controls">
+          <nav class="media-bank" aria-label="Record type">
+            <a href="#images" data-bank="images" data-console-key="images" aria-current="true">Images</a>
+            <a href="#shorts" data-bank="shorts" data-console-key="shorts">Shorts</a>
+            <a href="#gif" data-bank="gif" data-console-key="gif">GIF</a>
+          </nav>
+          <div class="tuning">
+            <button type="button" data-dial="-1" data-console-key="prev" aria-label="Select previous record">Prev</button>
+            <div class="desk-readout" aria-live="polite" aria-atomic="true">
+              <span data-selected>Beyond the station</span><span data-count>1 / 4</span>
+            </div>
+            <button type="button" data-dial="1" data-console-key="next" aria-label="Select next record">Next</button>
+          </div>
+          <button type="button" class="transmit" data-send data-console-key="send">Send</button>
+        </div>
+        <p class="desk-help">Choose a record to show on the billboard.</p>
+      </div>
+      <div class="walk-tools" data-walk-tools hidden>
+        <button type="button" class="walk-entry" data-walk-start>Walk around</button>
+        <button type="button" class="walk-exit" data-walk-stop hidden>Exit walk</button>
+        <p id="board-controls-help" class="sr-only">Walk with WASD or the on-screen arrows. Drag to look and select a console key to use it.</p>
+        <p class="walk-help" data-walk-help role="status" hidden></p>
+      </div>
+      <div class="walk-pad" data-walk-pad aria-label="Walk" hidden>
+        <button type="button" data-walk-key="KeyW" aria-label="Walk forward">↑</button>
+        <button type="button" data-walk-key="KeyA" aria-label="Walk left">←</button>
+        <button type="button" data-walk-key="KeyS" aria-label="Walk back">↓</button>
+        <button type="button" data-walk-key="KeyD" aria-label="Walk right">→</button>
+      </div>
+      <p class="aim-action" data-aim-action hidden></p>
+      <span class="sr-only" role="status" data-on-air></span>
+    </section>
+  </main>
+</body>
+</html>

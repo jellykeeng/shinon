@@ -1,0 +1,133 @@
+.archive-loader {
+  position: fixed;
+  z-index: 120;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 54% 42%, #2e3b33 0%, #202a25 45%, #151e1a 82%);
+  color: #e6e1cd;
+}
+.archive-loader[hidden] { display: none; }
+
+.archive-tuner { width: min(416px, 81vw); }
+.archive-tuner-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(32px, 11vw, 59px);
+  align-items: center;
+  gap: clamp(10px, 3vw, 22px);
+  padding: clamp(10px, 3.2vw, 19px);
+  background: linear-gradient(154deg, #576052, #3b453e 53%, #303a32);
+  border: 1px solid #687265;
+  border-bottom: 5px solid #18211b;
+  border-radius: 7px;
+  box-shadow: 0 16px 45px #0e1512a8, inset 0 1px #b1b4a444;
+}
+.archive-tuner-glass {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1.73;
+  overflow: hidden;
+  border: 6px solid #272f29;
+  border-radius: 8% / 12%;
+  background: #313d34;
+  box-shadow: 0 1px #a5b09844, 0 -1px 2px #151d19;
+}
+.archive-city-feed {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #313d34;
+  pointer-events: none;
+}
+.archive-tuner-glass > .archive-city-feed { border-radius: 6% / 9%; }
+.archive-city-feed > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 45%;
+  filter: saturate(.52) brightness(.82);
+}
+.archive-city-feed::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 48% 36%, #dbe1ca1a, transparent 66%),
+    repeating-linear-gradient(0deg, #15201925 0 1px, transparent 1px 4px);
+  box-shadow: inset 0 0 19px #131e17;
+}
+.archive-tuner-shutters {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  perspective: 275px;
+}
+.archive-tuner-shutters > span {
+  transform-origin: top;
+  background: repeating-linear-gradient(0deg, #15201925 0 1px, transparent 1px 4px),
+    linear-gradient(172deg, #26362d, #455443 70%, #334437);
+  animation: archive-shutter-lift .86s cubic-bezier(.2,.66,.12,1) both;
+}
+.archive-tuner-shutters > span:nth-child(2) { animation-delay: .11s; }
+.archive-tuner-shutters > span:nth-child(3) { animation-delay: .22s; }
+@keyframes archive-shutter-lift {
+  0%, 13% { transform: translateY(0) rotateX(0deg); }
+  55% { transform: translateY(-39%) rotateX(28deg); }
+  100% { transform: translateY(-101%) rotateX(69deg); }
+}
+
+.archive-tuner-dial {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #242f28;
+  border: 1px solid #818777;
+  box-shadow: 0 4px 0 #1d271f, inset 0 0 5px #0a110c;
+}
+.archive-tuner-dial::before {
+  content: "";
+  position: absolute;
+  inset: 10%;
+  border-radius: inherit;
+  background: linear-gradient(145deg, #727c6c, #49574a 66%, #657062);
+  box-shadow: inset 0 1px 1px #b7bcaa6b, 0 2px 3px #19231c;
+}
+.archive-tuner-dial::after {
+  content: "";
+  position: absolute;
+  inset: 11%;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at center, #d5d8b7 0 46%, transparent 70%) 50% 12% / 5px 10px no-repeat;
+  animation: archive-tuner-search 3.2s steps(1, end) infinite;
+}
+@keyframes archive-tuner-search {
+  0% { transform: rotate(-58deg); }
+  27% { transform: rotate(-19deg); }
+  48% { transform: rotate(16deg); }
+  70% { transform: rotate(58deg); }
+  87% { transform: rotate(18deg); }
+}
+
+.archive-tuner-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 15px;
+}
+.archive-tuner-caption img { width: clamp(68px, 19vw, 91px); height: auto; }
+.archive-tuner-caption p {
+  margin: 0;
+  font: 500 .875rem/1.2 var(--type-controls, monospace);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.billboard-picture > .archive-city-feed { z-index: 1; }
+.billboard-picture:has(> .archive-city-feed) + .billboard-scan { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .archive-loader, .archive-loader *, .archive-loader *::after { animation: none !important; }
+  .archive-tuner-shutters { display: none; }
+}

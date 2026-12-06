@@ -1,0 +1,148 @@
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("./assets/fonts/instrumentsans.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("./assets/fonts/ibmplexmono.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  --type-editorial: "Instrument Sans", Arial, sans-serif;
+  --type-controls: "IBM Plex Mono", Menlo, monospace;
+}
+
+body {
+  font-family: var(--type-editorial);
+  font-kerning: normal;
+}
+
+.archive-control-link,
+.entry-skip,
+.opening-wordmark > p,
+.entry-slogan,
+.format-key,
+.record-index h2,
+.record-position,
+.record-transport button,
+.station-archive-back,
+.station-video-controls,
+.manual-floors,
+.manual-navigation output {
+  font-family: var(--type-controls);
+  font-weight: 500;
+}
+
+.story-sound > span {
+  display: inline-block;
+  width: 1.1875rem;
+  height: .875rem;
+  font-size: 0;
+  vertical-align: middle;
+  background:
+    linear-gradient(currentColor, currentColor) left 1px center / 2px 5px no-repeat,
+    linear-gradient(currentColor, currentColor) left 6px center / 2px 11px no-repeat,
+    linear-gradient(currentColor, currentColor) left 11px center / 2px 8px no-repeat,
+    linear-gradient(currentColor, currentColor) left 16px center / 2px 13px no-repeat;
+}
+
+.opening-wordmark > p,
+.entry-slogan {
+  font-size: clamp(.75rem, 1.1vw, .875rem);
+  letter-spacing: .15em;
+}
+
+.opening-paragraph,
+.room-copy > p {
+  font-size: clamp(1rem, 1.5vw, 1.25rem);
+  line-height: 1.55;
+  font-weight: 430;
+}
+
+.room-copy h2 {
+  font-size: clamp(2rem, 3.35vw, 3.375rem);
+  font-weight: 640;
+  line-height: 1.02;
+  letter-spacing: -.048em;
+  text-wrap: balance;
+  margin-bottom: .45em;
+}
+
+.outside-copy > p {
+  font-size: clamp(3.4rem, 8.25vw, 8rem);
+  line-height: .88;
+  font-weight: 680;
+  letter-spacing: -.072em;
+}
+
+.home-works > a {
+  font-size: clamp(1rem, 1.7vw, 1.375rem);
+  font-weight: 550;
+  letter-spacing: -.025em;
+}
+
+.station-archive-caption h2,
+.record-caption,
+.index-dialog a { letter-spacing: -.025em; }
+
+.manual-leaf h3 {
+  font-weight: 650;
+  letter-spacing: -.045em;
+}
+
+.manual-leaf > p:not(.manual-mark) {
+  font-size: clamp(1rem, 1.6vw, 1.1875rem);
+  line-height: 1.55;
+}
+
+.archive-heading { padding-block: clamp(1.25rem, 2.02vw, 2.125rem) .9rem; }
+
+.archive-heading h1 {
+  font-size: clamp(3.25rem, 6.75vw, 6.5rem);
+  font-weight: 650;
+  line-height: .91;
+  letter-spacing: -.073em;
+}
+
+.format-key {
+  font-size: .875rem;
+  letter-spacing: .04em;
+}
+
+.record-index h2 {
+  font-size: .875rem;
+  line-height: 1.3;
+  letter-spacing: .06em;
+}
+
+.record-position { font-size: .8125rem; }
+.record-key { font-size: 1rem; line-height: 1.2; font-weight: 500; }
+.record-caption { font-size: clamp(1rem, 1.55vw, 1.375rem); }
+.record-transport button { font-size: .875rem; letter-spacing: -.025em; }
+
+.record-enlarge span,
+.record-empty {
+  font-family: var(--type-controls);
+  font-size: .875rem;
+}
+
+.screen-frames > .record-empty {
+  font-size: .875rem;
+  letter-spacing: .045em;
+}
+
+@media (max-width: 650px) {
+  .opening-paragraph,
+  .room-copy > p { font-size: 1rem; line-height: 1.55; }
+  .room-copy h2 { font-size: clamp(1.875rem, 7.2vw, 2.5rem); }
+  .outside-copy > p { font-size: clamp(2.2rem, 11vw, 4rem); }
+  .home-works > a { font-size: 1rem; }
+  .record-transport button { padding-inline: 5px; }
+}

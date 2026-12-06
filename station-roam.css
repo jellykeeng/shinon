@@ -1,0 +1,57 @@
+html:has(body.free-roam) {overflow:hidden;overscroll-behavior:none}
+.free-roam :is(.site-header,.station-story,.story-shade,.story-rail,.outside-copy,.city-control,.skip-link) {visibility:hidden}
+.roam-launch,.roam-notice {
+  position:fixed; left:var(--gutter); bottom:24px; z-index:23;
+  font-size:16px; color:#f1e6cb;
+}
+.roam-launch {
+  display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 10px;
+  border:1px solid #b5bfaa45; background:#1b2e2adb;
+}
+.roam-launch:hover {border-color:#d0dbbf92;background:#2c4238}
+.roam-launch kbd,.roam-controls kbd {
+  display:inline-flex; align-items:center; justify-content:center; min-width:20px; padding:1px 5px;
+  color:#bdd0b4; font-family:inherit;font-size:.84em;font-weight:600;line-height:1.25;
+  border:1px solid #adbc9e66; border-radius:2px;
+}
+.roam-notice {bottom:78px;max-width:calc(100% - 2*var(--gutter));padding:7px 12px;background:#1b2e2aef}
+.entry-active .roam-launch,.archive-open .roam-launch,.free-roam .roam-launch {visibility:hidden}
+.roam-controls {position:fixed;inset:0;z-index:26;pointer-events:none;color:#f1e6cb;font-size:17px}
+.roam-controls[hidden],.roam-pole[hidden] {display:none}
+.roam-look {position:absolute;inset:0;cursor:grab;pointer-events:auto;touch-action:none;outline:none}
+.roam-look.looking {cursor:grabbing}
+.roam-band,.roam-footer {
+  position:absolute;left:0;right:0;display:flex;justify-content:space-between;align-items:center;
+  gap:14px;padding:12px var(--gutter);pointer-events:none;
+}
+.roam-band {top:0;background:linear-gradient(180deg,#142520ed,#14252000)}
+.roam-band>span {display:flex;gap:14px;align-items:center;font-size:18px;white-space:nowrap}
+.roam-band strong {color:#becfae;font-size:15px;letter-spacing:.06em}
+.roam-footer {bottom:0;background:linear-gradient(0deg,#142520ed,#14252000)}
+.roam-hint {display:flex;align-items:center;gap:9px;font-size:16px}
+.roam-hint span {color:#adc2a1}
+.roam-controls button {pointer-events:auto;min-height:44px;padding:0 11px;background:#1b2e2adc;border:1px solid #adbc9e53}
+.roam-controls button:hover {background:#2c4238;border-color:#b9cba699}
+.roam-controls button:focus-visible,.roam-launch:focus-visible {outline:1px solid #e9dfc6;outline-offset:3px}
+.roam-floors {display:flex;gap:6px}
+.roam-floors button {min-width:44px}
+.roam-floors button[aria-pressed="true"] {background:#506551;border-color:#bdcaaa;color:#fff3d3}
+.roam-pole {position:absolute;bottom:94px;left:50%;transform:translateX(-50%);white-space:nowrap}
+.roam-pole kbd {margin-right:4px}
+.roam-touch {display:none}
+@media(max-width:650px) {
+  .roam-launch {bottom:12px}
+  .roam-notice {bottom:64px}
+  .roam-hint {font-size:14px}
+}
+@media(any-pointer:coarse),(max-width:650px) {
+  .roam-footer {align-items:end}
+  .roam-hint {display:none}
+  .roam-touch {display:grid;grid-template-columns:repeat(3,43px);gap:4px;touch-action:none}
+  .roam-touch button {font-size:20px;touch-action:none;padding:0}
+  .roam-touch button:first-child {grid-column:2}
+  .roam-touch button:nth-child(2) {grid-column:1;grid-row:2}
+  .roam-touch button:nth-child(3) {grid-column:2;grid-row:2}
+  .roam-touch button:nth-child(4) {grid-column:3;grid-row:2}
+  .roam-pole {bottom:125px}
+}

@@ -44,55 +44,75 @@ export function createTourScroll() {
 }
 
 export function createScrollStop() {
+  const exitDuration = 1450;
   let phase = 'approach';
   let previous = 0;
   let photoY = 0;
   let settled = false;
+  let queuedExit = false;
+  let exitStarted = 0;
 
   function reset(position) {
     phase = 'approach';
     previous = position;
     settled = false;
+    queuedExit = false;
+  }
+
+  function startExit(now) {
+    phase = 'leaving';
+    exitStarted = now;
+    queuedExit = false;
   }
 
   return {
-    get active() { return phase === 'held'; },
-    limit(target, photoPosition, windowPosition, direct) {
+    get active() { return phase !== 'approach'; },
+    get exiting() { return phase === 'leaving'; },
+    limit(target, photoPosition, outsidePosition, direct, now, reduced = false) {
       photoY = photoPosition;
       if (direct) {
         reset(target);
         return target;
       }
       if (phase === 'leaving') {
-        // The first new gesture reaches the window. Further input can carry
-        // the same movement outdoors while the camera is still approaching.
-        const destination = Math.max(target, windowPosition);
-        reset(destination);
-        return destination;
+        // A new gesture starts one complete walk, even if no more events arrive.
+        const t = reduced ? 1 : Math.min(1, Math.max(0, (now - exitStarted) / exitDuration));
+        if (t === 1) {
+          reset(outsidePosition);
+          return outsidePosition;
+        }
+        const blend = t * t * (3 - 2 * t);
+        previous = photoY + (outsidePosition - photoY) * blend;
+        return previous;
       }
       if (phase === 'held') return photoY;
       if (previous < photoY && target >= photoY) {
         phase = 'held';
+        previous = photoY;
         return photoY;
       }
       previous = target;
       return target;
     },
-    displayed(position) {
+    displayed(position, now) {
       if (phase !== 'held') return false;
       const wasSettled = settled;
       settled = Math.abs(position - photoY) < 2;
-      return settled && !wasSettled;
-    },
-    input(direction, fresh) {
-      if (phase === 'approach') return false;
-      if (direction < 0) {
-        reset(photoY);
+      if (settled && queuedExit) {
+        startExit(now);
         return false;
       }
-      if (phase === 'leaving') return false;
-      if (fresh && settled) {
-        phase = 'leaving';
+      return settled && !wasSettled;
+    },
+    input(direction, fresh, now) {
+      if (phase === 'approach') return false;
+      if (direction < 0) {
+        reset(previous);
+        return false;
+      }
+      if (phase === 'held' && fresh) {
+        if (settled) startExit(now);
+        else queuedExit = true;
       }
       return true;
     }

@@ -169,11 +169,16 @@ export async function createRetroRenderer(canvas,{reduced=false,poster=false}={}
     if(item.last.distanceTo(end)>.006){const a=start.clone().add(new THREE.Vector3(i?1.1:-1.1,-.8,.3)),b=end.clone().add(new THREE.Vector3(i?-.55:.55,state.plugs[i]?-.9:-.22,-.18)),curve=new THREE.CubicBezierCurve3(start,a,b,end.clone().add(new THREE.Vector3(0,0,-.2)));item.wire.geometry.dispose();item.wire.geometry=new THREE.TubeGeometry(curve,24,.065,6,false);item.last.copy(end);}
   }}
   function resize(){
-    width=Math.max(1,innerWidth);height=Math.max(1,innerHeight);
+    // Use the stable CSS canvas size, even when Safari's toolbar changes the
+    // visual viewport during a scroll.
+    const nextWidth=Math.max(1,canvas.clientWidth||innerWidth);
+    const nextHeight=Math.max(1,canvas.clientHeight||innerHeight);
     // Allocate at display density from the first frame. Camera moves never
     // change the framebuffer size or resample a previously rendered room.
     const scale=poster?1:clamp(devicePixelRatio||1,1.35,3);
-    const [renderWidth,renderHeight]=renderSize(width,height,scale,scenePixelBudget,maxEdge);
+    const [renderWidth,renderHeight]=renderSize(nextWidth,nextHeight,scale,scenePixelBudget,maxEdge);
+    if(nextWidth===width&&nextHeight===height&&target.width===renderWidth&&target.height===renderHeight)return;
+    width=nextWidth;height=nextHeight;
     renderer.setSize(renderWidth,renderHeight,false);
     target.setSize(renderWidth,renderHeight);
     prologueTarget.setSize(renderWidth,renderHeight);

@@ -7,11 +7,8 @@ const smooth = value => {
 };
 const readThrough = [0, .49, .30, .51];
 const hold = [0, .12, .105, windowExitStart - 3];
-export const repairScrollStops = {
-  // Route 3.17 is in the middle of the existing photograph pose.
-  photo: (3.17 - 3) * readThrough[3] / hold[3],
-  window: readThrough[3]
-};
+// Route 3.17 is in the middle of the existing photograph pose.
+export const repairPhotoScroll = (3.17 - 3) * readThrough[3] / hold[3];
 
 // Give the equipment captions time to read while the room and its controls stay in view.
 export function roomScrollProgress(chapter, progress) {

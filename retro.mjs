@@ -1,5 +1,6 @@
 import {createEntranceFilm} from './entrance-film.mjs?v=67';
-import {createRouteFollower,inWatchRoom} from './station-camera.mjs?v=95';
+import {inWatchRoom} from './station-camera.mjs?v=95';
+import {createTourScroll} from './station-scroll.mjs?v=96';
 import {equipmentFrameAt,equipmentFrameRate,equipmentRanges} from './station-equipment-camera.mjs?v=95';
 import {createSignalEntrance} from './signal-entry.mjs?v=81';
 import {createStoryMotion,roomScrollProgress} from './story-motion.mjs?v=95';
@@ -94,7 +95,40 @@ refresh();if(state.sent&&!state.repaired&&!state.fault&&state.signal==='green')s
 // Each native control follows the actual rendered 3D surface, including the moving plugs.
 let entrance=null,stationArchive=null;
 let pointer=[0,0],lastScroll=scrollY,velocity=0,lastFrame=performance.now(),activeScene=0,activeChapter=0;
-const routeFollower=createRouteFollower();let firstRoute=true;
+const tourScroll=createTourScroll();
+let firstRoute=true,sectionJumpUntil=0;
+const tourPaused=()=>reduced.matches||entrance?.active||stationRecords.manualOpen||stationArchive?.active||document.querySelector('dialog[open]');
+function clearWheel(){
+  tourScroll.clearWheel();
+  sectionJumpUntil=0;
+}
+function sectionJump(){
+  tourScroll.clearWheel();
+  sectionJumpUntil=performance.now()+900;
+}
+if(modelCanvas){
+  window.addEventListener('wheel',event=>{
+    const multiplier=event.deltaMode===1?16:event.deltaMode===2?innerHeight:1;
+    if(!event.cancelable||event.ctrlKey||event.metaKey||event.shiftKey||Math.abs(event.deltaX)>=Math.abs(event.deltaY)||tourPaused())return;
+    sectionJumpUntil=0;
+    const delta=event.deltaY*multiplier;
+    const page=document.scrollingElement;
+    if(delta<0?scrollY<=0:scrollY>=page.scrollHeight-page.clientHeight-1){
+      tourScroll.clearWheel();
+      return;
+    }
+    event.preventDefault();
+    tourScroll.queueWheel(delta,innerHeight);
+  },{passive:false});
+  window.addEventListener('hashchange',()=>{
+    if(document.getElementById(location.hash.slice(1))?.matches('[data-scene]'))sectionJump();
+  });
+  for(const link of $$('.story-rail>a'))link.addEventListener('click',sectionJump);
+  window.addEventListener('pointerdown',clearWheel,{passive:true});
+  window.addEventListener('touchstart',clearWheel,{passive:true});
+  window.addEventListener('keydown',clearWheel);
+  document.addEventListener('visibilitychange',clearWheel);
+}
 document.addEventListener('pointermove',event=>{if(event.pointerType==='mouse'&&!drag)pointer=[event.clientX/innerWidth-.5,event.clientY/innerHeight-.5];},{passive:true});
 document.addEventListener('pointerleave',()=>pointer=[0,0]);
 const scenes=$$('[data-scene]'),storyMotion=createStoryMotion({reduced});
@@ -192,14 +226,32 @@ async function queueScene(){
 }
 let equipmentFrames,loadingEquipment;
 const relayFirstFrame=Math.ceil(equipmentRanges[2][0]*equipmentFrameRate);
-function loadRouteImage(url,keep){
+let routeLoads=0,lastFallbackRoute=0,fallbackDirection=1;
+function loadRouteImage(url){
+  const cached=filmCache.get(url);
+  if(cached||routeLoads>=4)return cached;
   const item=loadFilmImage(url);
+  routeLoads++;
+  item.ready.then(()=>routeLoads--);
   if(filmCache.size>36){
-    for(const old of filmCache.keys()){
-      if(!keep.includes(old)){filmCache.delete(old);break;}
+    for(const [old,frame] of filmCache){
+      if(frame.image||frame.failed){filmCache.delete(old);break;}
     }
   }
   return item;
+}
+function readyRouteFrame(index,frameUrl){
+  for(const offset of [0,1,2,3]){
+    const number=index-offset*fallbackDirection,url=frameUrl(number);
+    const image=filmCache.get(url)?.image;
+    if(image)return {number,url,image};
+  }
+  return null;
+}
+function paintRouteFrame(key,image,next,mix){
+  if(filmWanted===key||!paintBackdrop(image,next,mix))return false;
+  filmWanted=key;
+  return true;
 }
 function paintEquipmentFrame(route,layout){
   const number=equipmentFrameAt(route,reduced.matches);
@@ -211,52 +263,64 @@ function paintEquipmentFrame(route,layout){
   const reel=equipmentFrames?.[layout];
   if(!reel)return equipmentFrames===undefined&&inWatchRoom(route);
   const source=index=>reel.frames[index]?.source??index;
-  const pose=reel.frames[source(number)];
-  if(!pose)return false;
-  const frameUrl=number=>asset(`assets/station-views/equipment/${layout}-${number}.webp?v=${number>=relayFirstFrame?95:93}`);
-  const url=frameUrl(source(number));
-  if(filmCache.get(url)?.failed)return false;
-  if(filmWanted===url)return true;
-  filmWanted=url;
-  const frame=loadRouteImage(url,[url]);
-  function show(image){
-    if(image&&filmWanted===url&&paintBackdrop(image)){
-      paintedEquipment={...pose,width:reel.width,height:reel.height,chapter:Math.round(route)};
-    }
+  const frameUrl=index=>{
+    if(!reel.frames[index])return null;
+    const n=source(index);
+    return asset(`assets/station-views/equipment/${layout}-${n}.webp?v=${n>=relayFirstFrame?95:93}`);
+  };
+  const url=frameUrl(number);
+  if(!url)return false;
+  const frame=loadRouteImage(url);
+  if(frame?.failed)return false;
+  const nearest=readyRouteFrame(number,frameUrl);
+  if(nearest&&paintRouteFrame(nearest.url,nearest.image)){
+    const pose=reel.frames[source(nearest.number)];
+    paintedEquipment={...pose,width:reel.width,height:reel.height,chapter:Math.round(nearest.number/equipmentFrameRate)};
   }
-  if(frame.image)show(frame.image);
-  else frame.ready.then(image=>{if(image)show(image);else if(filmWanted===url)filmWanted='';});
-  for(const offset of [-1,1,2,3]){
-    if(reel.frames[number+offset])loadRouteImage(frameUrl(source(number+offset)),[url]);
+  if(frame?.image){
+    for(const offset of [1,2]){
+      const next=frameUrl(number+offset*fallbackDirection);
+      if(next)loadRouteImage(next);
+    }
   }
   return true;
 }
 function fallbackFilm(route){
+  fallbackDirection=Math.sign(route-lastFallbackRoute)||fallbackDirection;
+  lastFallbackRoute=route;
   const layout=layoutName();
   if(paintEquipmentFrame(route,layout))return;
   const position=route*90;
   const low=Math.floor(position),high=Math.ceil(position),mix=position-low;
   const frameUrl=n=>{
+    if(n<0||n>360)return null;
     const version=n>=39&&n<=334?47:n<=128?46:30;
     return asset(`assets/station-views/${layout}-route-${String(n).padStart(3,'0')}.jpg?v=${version}`);
   };
-  const urls=(low===high?[low]:[low,high]).map(frameUrl);
-  const key=urls.join('|')+'|'+mix.toFixed(4);if(key===filmWanted)return;filmWanted=key;
-  const load=url=>loadRouteImage(url,urls);
-  const opening=position===0,poster=opening?openingPoster(layout):null;
-  const show=([image,next])=>{
-    if(filmWanted!==key)return;
-    if(opening&&poster?.image)paintBackdrop(poster.image);
-    else if(image)paintBackdrop(image,next,mix);
-  };
-  if(opening&&poster?.image)show([]);
-  else{
-    const items=urls.map(load);
-    if(items.every(item=>item.image))show(items.map(item=>item.image));
-    else Promise.all(items.map(item=>item.ready)).then(show);
-    if(opening)poster.ready.then(image=>{if(image&&filmWanted===key)paintBackdrop(image);});
+  if(position===0){
+    const poster=openingPoster(layout);
+    if(poster.image){
+      paintRouteFrame(layout+'-opening',poster.image);
+      return;
+    }
   }
-  for(const n of [low-1,high+1,high+2,high+3,high+4])if(n>=0&&n<=360)load(frameUrl(n));
+  const closest=Math.round(position);
+  const main=loadRouteImage(frameUrl(closest));
+  if(main?.image){
+    if(low!==high)loadRouteImage(frameUrl(closest===low?high:low));
+    for(const offset of [1,2]){
+      const next=frameUrl(closest+offset*fallbackDirection);
+      if(next)loadRouteImage(next);
+    }
+  }
+  const before=frameUrl(low),after=frameUrl(high);
+  const image=filmCache.get(before)?.image,next=filmCache.get(after)?.image;
+  if(low!==high&&image&&next){
+    paintRouteFrame(before+'|'+after+'|'+mix.toFixed(3),image,next,mix);
+  }else{
+    const nearest=readyRouteFrame(closest,frameUrl);
+    if(nearest)paintRouteFrame(nearest.url,nearest.image);
+  }
 }
 
 function fallbackPoint(key,index){
@@ -270,7 +334,8 @@ function fallbackPoint(key,index){
 }
 function anchorPoint(key,index=activeScene){return model?model.projectAnchor(key):fallbackPoint(key,index);}
 function frame(now){
-  requestAnimationFrame(frame);const dt=Math.min(70,now-lastFrame);lastFrame=now;if(document.hidden||stationRecords.manualOpen)return;
+  requestAnimationFrame(frame);const dt=Math.min(70,now-lastFrame);lastFrame=now;
+  if(document.hidden||stationRecords.manualOpen){tourScroll.clearWheel();return;}
   if(model?.lost){
     model=null;
     arrival=null;
@@ -317,15 +382,22 @@ function frame(now){
     }
   }
   queueScene();
-  const scrollDelta=scrollY-lastScroll;lastScroll=scrollY;velocity+=(clamp(scrollDelta,-30,30)-velocity)*(1-Math.exp(-dt/100));
+  const paused=tourPaused();
+  if(paused)tourScroll.clearWheel();
+  else{
+    const step=tourScroll.wheelStep(dt,innerHeight);
+    if(step)scrollTo({top:scrollY+step,behavior:'instant'});
+  }
+  const displayY=tourScroll.follow(scrollY,dt,innerHeight,firstRoute||paused||now<sectionJumpUntil);
+  firstRoute=false;
+  const scrollDelta=displayY-lastScroll;lastScroll=displayY;velocity+=(clamp(scrollDelta,-30,30)-velocity)*(1-Math.exp(-dt/100));
   let route=0;
   for(let i=0;i<scenes.length-1;i++){
     const start=scenes[i].offsetTop,end=scenes[i+1].offsetTop;
-    if(scrollY>=start)route=i+roomScrollProgress(i,clamp((scrollY-start)/(end-start)));
+    if(displayY>=start)route=i+roomScrollProgress(i,clamp((displayY-start)/(end-start)));
   }
   route=clamp(route,0,4);
-  if(firstRoute||(!sceneReady&&location.hash)||reduced.matches){routeFollower.reset(route);firstRoute=false;}
-  route=routeFollower.step(route,dt);activeChapter=Math.round(route);activeScene=activeChapter-1;
+  activeChapter=Math.round(route);activeScene=activeChapter-1;
   const travelling=Math.abs(route-activeChapter)>.115,progress=route-activeChapter;
   storyMotion.update(route);stationArchive?.tick(route,now);
   if(model){
@@ -352,7 +424,13 @@ function frame(now){
 requestAnimationFrame(frame);
 if(!reduced.matches)$('.chapter-heading')?.classList.add('ink-page-enter');
 const legacy={'#home':'#brand-story','#cctv':'#watch','#signals':'#signal','#floor-3':'#watch','#floor-2':'#signal','#floor-1':'#repair'};if(legacy[location.hash])location.replace(legacy[location.hash]);
-if(modelCanvas&&location.hash)requestAnimationFrame(()=>{const id=location.hash.slice(1);if(/^[a-z0-9-]+$/.test(id))document.getElementById(id)?.scrollIntoView({behavior:'instant'});});
+if(modelCanvas&&location.hash)requestAnimationFrame(()=>{
+  const id=location.hash.slice(1);
+  if(/^[a-z0-9-]+$/.test(id)){
+    document.getElementById(id)?.scrollIntoView({behavior:'instant'});
+    firstRoute=true;
+  }
+});
 
 stationArchive=createStationArchive({reduced,sound,getModel:()=>model,ready:()=>sceneReady,onActivate:()=>{state.watch=true;refresh();sound('call');}});
 entrance=createSignalEntrance({

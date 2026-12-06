@@ -46,7 +46,7 @@ export function createTourScroll() {
 export function createScrollStop() {
   let phase = 'approach';
   let previous = 0;
-  let photoY = 0, windowY = 0;
+  let photoY = 0;
   let settled = false;
 
   function reset(position) {
@@ -56,15 +56,20 @@ export function createScrollStop() {
   }
 
   return {
-    get active() { return phase !== 'approach'; },
+    get active() { return phase === 'held'; },
     limit(target, photoPosition, windowPosition, direct) {
       photoY = photoPosition;
-      windowY = windowPosition;
       if (direct) {
         reset(target);
         return target;
       }
-      if (phase === 'leaving') return windowY;
+      if (phase === 'leaving') {
+        // The first new gesture reaches the window. Further input can carry
+        // the same movement outdoors while the camera is still approaching.
+        const destination = Math.max(target, windowPosition);
+        reset(destination);
+        return destination;
+      }
       if (phase === 'held') return photoY;
       if (previous < photoY && target >= photoY) {
         phase = 'held';
@@ -74,20 +79,20 @@ export function createScrollStop() {
       return target;
     },
     displayed(position) {
-      if (phase === 'approach') return false;
+      if (phase !== 'held') return false;
       const wasSettled = settled;
-      settled = Math.abs(position - (phase === 'held' ? photoY : windowY)) < 2;
-      return phase === 'held' && settled && !wasSettled;
+      settled = Math.abs(position - photoY) < 2;
+      return settled && !wasSettled;
     },
     input(direction, fresh) {
       if (phase === 'approach') return false;
-      if (direction < 0 || (phase === 'leaving' && fresh && settled)) {
-        reset(phase === 'held' ? photoY : windowY);
+      if (direction < 0) {
+        reset(photoY);
         return false;
       }
-      if (phase === 'held' && fresh && settled) {
+      if (phase === 'leaving') return false;
+      if (fresh && settled) {
         phase = 'leaving';
-        settled = false;
       }
       return true;
     }

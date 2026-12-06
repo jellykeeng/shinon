@@ -65,7 +65,29 @@ function cityWorld(street,clouds){
   const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64;const sc=shadowCanvas.getContext('2d'),gradient=sc.createRadialGradient(32,32,4,32,32,31);gradient.addColorStop(0,'#202b35bb');gradient.addColorStop(.55,'#202b3566');gradient.addColorStop(1,'#202b3500');sc.fillStyle=gradient;sc.fillRect(0,0,64,64);
   const contact=new THREE.Mesh(new THREE.PlaneGeometry(3.5,3.3),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false,toneMapped:false}));contact.rotation.x=-Math.PI/2;contact.position.set(CITY_AI_POSITION[0],.125,CITY_AI_POSITION[2]+.20);scene.add(contact);
   let previous=0;const transform=new THREE.Object3D();
-  return {scene,model,robot,update(time,state){const dt=previous?Math.min(.12,(time-previous)/1000):0;previous=time;const moving=state.sent&&state.signal==='green'&&!state.fault&&time>=state.clearUntil;model.update(state.reduced?0:dt,{ew:moving?'green':'red',ns:'red'});vehicles.forEach(({vehicle,lane},i)=>{const [dx,dz]=lane.direction;transform.position.set((dx*(vehicle.s-9)-dz*24)/60,-.07,(dz*(vehicle.s-9)+dx*24)/60);transform.rotation.y=-Math.atan2(dz,dx);transform.updateMatrix();for(const mesh of fleet)mesh.setMatrixAt(i,transform.matrix);});for(const mesh of fleet)mesh.instanceMatrix.needsUpdate=true;for(const signal of signalParts){const current=signal.group==='ew'&&moving?2:signal.group==='ew'&&state.signal==='amber'&&!state.fault?1:0;signal.lights.forEach((light,i)=>light.material.color.setHex(i===current?[colour.red,colour.amber,colour.green][i]:0x414b48));}},reset(){model.reset();previous=0;}};
+  return {
+    scene,model,robot,
+    update(time,state,visible=true){
+      const dt=previous?Math.min(.12,(time-previous)/1000):0;
+      previous=time;
+      const moving=state.sent&&state.signal==='green'&&!state.fault&&time>=state.clearUntil;
+      model.update(state.reduced?0:dt,{ew:moving?'green':'red',ns:'red'});
+      if(!visible)return;
+      vehicles.forEach(({vehicle,lane},i)=>{
+        const [dx,dz]=lane.direction;
+        transform.position.set((dx*(vehicle.s-9)-dz*24)/60,-.07,(dz*(vehicle.s-9)+dx*24)/60);
+        transform.rotation.y=-Math.atan2(dz,dx);
+        transform.updateMatrix();
+        for(const mesh of fleet)mesh.setMatrixAt(i,transform.matrix);
+      });
+      for(const mesh of fleet)mesh.instanceMatrix.needsUpdate=true;
+      for(const signal of signalParts){
+        const current=signal.group==='ew'&&moving?2:signal.group==='ew'&&state.signal==='amber'&&!state.fault?1:0;
+        signal.lights.forEach((light,i)=>light.material.color.setHex(i===current?[colour.red,colour.amber,colour.green][i]:0x414b48));
+      }
+    },
+    reset(){model.reset();previous=0;}
+  };
 }
 
 export async function createRetroRenderer(canvas,{reduced=false,poster=false}={}){
@@ -213,13 +235,15 @@ export async function createRetroRenderer(canvas,{reduced=false,poster=false}={}
     }else if(!walkPose&&archiveOpen){pose=archivePose(archiveScreen,width/height,archiveZoom);archiveProgress=1;}
     lastCameraPose={...pose,position:[...pose.position],target:[...pose.target]};
     const prologue=!walkPose&&!cityOpen&&route<1,cityBlend=cityOpen||walkPose?0:reduced?(route<.5?1:0):cityPrologueMix(route);
+    const showCity=cityOpen||cityBlend>0,showStation=!cityOpen&&cityBlend<1;
+    const watchFloor=showStation&&pose.position[1]>=15.12;
     state.reduced=reduced;state.entrance=1;
-    city.update(time,prologue?{...state,sent:false,signal:'red',fault:false}:state);
+    city.update(time,prologue?{...state,sent:false,signal:'red',fault:false}:state,showCity||watchFloor);
     const film=archiveOpen?{powered:filmPlayer?.powered,press:reduced?0:.038*clamp(1-(time-(filmPlayer?.pressedAt??-Infinity))/155,0,1)}:archiveCapture?.id==='film'?{powered:false}:null;
     camera.fov=pose.fov;camera.aspect=width/height;
     camera.position.set(...pose.position);if(!walkPose&&!reduced&&!archiveOpen&&!archiveMove&&!archiveCapture){camera.position.x+=pointer[0]*.09;camera.position.y+=pointer[1]*.035;}
     camera.lookAt(...pose.target);camera.rotateZ(pose.roll||0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
-    if(cityOpen||cityBlend>0){
+    if(showCity){
       if(cityOpen){
         cityCamera.aspect=width/height;
         cityCamera.view.enabled=false;
@@ -239,8 +263,8 @@ export async function createRetroRenderer(canvas,{reduced=false,poster=false}={}
       renderer.setClearColor(CITY_FOG,1);
       renderer.render(city.scene,cityCamera);
     }
-    if(!cityOpen&&cityBlend<1){
-      if(time-lastFeed>150){
+    if(showStation){
+      if(watchFloor&&time-lastFeed>150){
         feedCamera.fov=state.watch?55:60;
         feedCamera.updateProjectionMatrix();
         renderer.setRenderTarget(feedTarget);
@@ -252,7 +276,7 @@ export async function createRetroRenderer(canvas,{reduced=false,poster=false}={}
       for(const item of props)item.update?.(state,time);
       if(!archiveCapture)screenMedia.update(time,{immediate:reduced});
       updateCables();scene.updateMatrixWorld(true);
-      if(pose.position[1]>=15.12)cctv.update(time,{still:poster||reduced});
+      if(watchFloor)cctv.update(time,{still:poster||reduced});
       if(dragging)renderer.shadowMap.needsUpdate=true;
       renderer.setRenderTarget(target);renderer.setClearColor(0,0);renderer.render(scene,camera);
     }

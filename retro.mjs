@@ -1,6 +1,6 @@
 import {createEntranceFilm} from './entrance-film.mjs?v=67';
-import {inWatchRoom} from './station-camera.mjs?v=95';
-import {createScrollStop,createTourScroll} from './station-scroll.mjs?v=100';
+import {inWatchRoom,windowExitEnd} from './station-camera.mjs?v=95';
+import {createScrollStop,createTourScroll} from './station-scroll.mjs?v=103';
 import {equipmentFrameAt,equipmentFrameRate,equipmentRanges} from './station-equipment-camera.mjs?v=95';
 import {createSignalEntrance} from './signal-entry.mjs?v=81';
 import {createStoryMotion,repairScrollStops,roomScrollProgress} from './story-motion.mjs?v=100';
@@ -248,7 +248,7 @@ async function queueScene(){
   if(sceneReady||sceneQueued)return;
   sceneQueued=true;
   try{
-    const {createRetroRenderer}=await import('./retro-renderer.mjs?v=95');
+    const {createRetroRenderer}=await import('./retro-renderer.mjs?v=103');
     model=await createRetroRenderer(modelCanvas,{reduced:reduced.matches});
     model?.setState(state);
   }catch(error){console.warn('Using the matching render fallback.',error);}
@@ -284,7 +284,8 @@ function paintRouteFrame(key,image,next,mix){
   return true;
 }
 function paintEquipmentFrame(route,layout){
-  const number=equipmentFrameAt(route,reduced.matches);
+  // The exterior camera is stationary past the end of the walk.
+  const number=equipmentFrameAt(Math.min(route,windowExitEnd),reduced.matches);
   if(number===null)return false;
   loadingEquipment??=fetch(asset('assets/station-views/equipment/poses.json?v=95'))
     .then(response=>response.ok?response.json():null)

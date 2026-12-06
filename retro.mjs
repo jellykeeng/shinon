@@ -1,9 +1,9 @@
 import {createEntranceFilm} from './entrance-film.mjs?v=67';
 import {inWatchRoom} from './station-camera.mjs?v=95';
-import {createTourScroll} from './station-scroll.mjs?v=99';
+import {createScrollStop,createTourScroll} from './station-scroll.mjs?v=100';
 import {equipmentFrameAt,equipmentFrameRate,equipmentRanges} from './station-equipment-camera.mjs?v=95';
 import {createSignalEntrance} from './signal-entry.mjs?v=81';
-import {createStoryMotion,roomScrollProgress} from './story-motion.mjs?v=99';
+import {createStoryMotion,repairScrollStops,roomScrollProgress} from './story-motion.mjs?v=100';
 import {createStationArchive} from './station-archive.mjs?v=93';
 import {createStationRecords} from './station-records.mjs?v=93';
 const $=selector=>document.querySelector(selector),$$=selector=>[...document.querySelectorAll(selector)];
@@ -96,8 +96,10 @@ refresh();if(state.sent&&!state.repaired&&!state.fault&&state.signal==='green')s
 let entrance=null,stationArchive=null;
 let pointer=[0,0],lastScroll=scrollY,velocity=0,lastFrame=performance.now(),activeScene=0,activeChapter=0;
 const tourScroll=createTourScroll();
+const photoStop=createScrollStop();
 let firstRoute=true,sectionJumpUntil=0;
-const tourPaused=()=>reduced.matches||entrance?.active||stationRecords.manualOpen||stationArchive?.active||document.querySelector('dialog[open]');
+let lastWheelAt=-Infinity,photoTouchY=null;
+const tourPaused=()=>entrance?.active||stationRecords.manualOpen||stationArchive?.active||document.querySelector('dialog[open]');
 function clearWheel(){
   tourScroll.clearWheel();
   sectionJumpUntil=0;
@@ -109,9 +111,19 @@ function sectionJump(){
 if(modelCanvas){
   window.addEventListener('wheel',event=>{
     const multiplier=event.deltaMode===1?16:event.deltaMode===2?innerHeight:1;
-    if(!event.cancelable||event.ctrlKey||event.metaKey||event.shiftKey||Math.abs(event.deltaX)>=Math.abs(event.deltaY)||tourPaused())return;
+    if(event.ctrlKey||event.metaKey||event.shiftKey||Math.abs(event.deltaX)>=Math.abs(event.deltaY)||tourPaused())return;
     sectionJumpUntil=0;
     const delta=event.deltaY*multiplier;
+    const now=performance.now();
+    // Momentum events belong to the original gesture even after the camera stops.
+    const fresh=now-lastWheelAt>210;
+    lastWheelAt=now;
+    if(photoStop.input(delta,fresh)){
+      if(event.cancelable)event.preventDefault();
+      tourScroll.clearWheel();
+      return;
+    }
+    if(!event.cancelable||reduced.matches)return;
     const page=document.scrollingElement;
     if(delta<0?scrollY<=0:scrollY>=page.scrollHeight-page.clientHeight-1){
       tourScroll.clearWheel();
@@ -125,8 +137,26 @@ if(modelCanvas){
   });
   for(const link of $$('.story-rail>a'))link.addEventListener('click',sectionJump);
   window.addEventListener('pointerdown',clearWheel,{passive:true});
-  window.addEventListener('touchstart',clearWheel,{passive:true});
-  window.addEventListener('keydown',clearWheel);
+  window.addEventListener('touchstart',event=>{
+    clearWheel();
+    photoTouchY=photoStop.active&&event.touches.length===1?event.touches[0].clientY:null;
+  },{passive:true});
+  window.addEventListener('touchmove',event=>{
+    if(photoTouchY===null||event.touches.length!==1||tourPaused())return;
+    const delta=photoTouchY-event.touches[0].clientY;
+    if(Math.abs(delta)<12)return;
+    photoTouchY=null;
+    photoStop.input(delta,true);
+  },{passive:true});
+  window.addEventListener('touchend',()=>photoTouchY=null,{passive:true});
+  window.addEventListener('touchcancel',()=>photoTouchY=null,{passive:true});
+  window.addEventListener('keydown',event=>{
+    clearWheel();
+    if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||tourPaused()||event.target?.closest?.('button,input,textarea,select,[contenteditable]'))return;
+    if(event.key==='Home'||event.key==='End'){sectionJump();return;}
+    const direction=event.key==='ArrowDown'||event.key==='PageDown'?1:event.key==='ArrowUp'||event.key==='PageUp'?-1:event.key===' '?event.shiftKey?-1:1:0;
+    if(direction&&photoStop.input(direction,!event.repeat))event.preventDefault();
+  });
   document.addEventListener('visibilitychange',clearWheel);
 }
 document.addEventListener('pointermove',event=>{if(event.pointerType==='mouse'&&!drag)pointer=[event.clientX/innerWidth-.5,event.clientY/innerHeight-.5];},{passive:true});
@@ -383,12 +413,17 @@ function frame(now){
   }
   queueScene();
   const paused=tourPaused();
-  if(paused)tourScroll.clearWheel();
-  else{
-    const step=tourScroll.wheelStep(dt,innerHeight);
-    if(step)scrollTo({top:scrollY+step,behavior:'instant'});
-  }
-  const displayY=tourScroll.follow(scrollY,dt,innerHeight,firstRoute||paused||now<sectionJumpUntil);
+  const direct=firstRoute||paused||now<sectionJumpUntil;
+  if(paused||reduced.matches)tourScroll.clearWheel();
+  const step=paused||reduced.matches?0:tourScroll.wheelStep(dt,innerHeight);
+  const repairTop=scenes[3].offsetTop,repairHeight=scenes[4].offsetTop-repairTop;
+  const photoY=Math.round(repairTop+repairHeight*repairScrollStops.photo);
+  const windowY=Math.round(repairTop+repairHeight*repairScrollStops.window);
+  const target=photoStop.limit(scrollY+step,photoY,windowY,direct);
+  if(photoStop.active)tourScroll.clearWheel();
+  if(target!==scrollY)scrollTo({top:target,behavior:'instant'});
+  const displayY=tourScroll.follow(scrollY,dt,innerHeight,direct||reduced.matches);
+  if(photoStop.displayed(displayY))announce('Scroll again to continue to the window.');
   firstRoute=false;
   const scrollDelta=displayY-lastScroll;lastScroll=displayY;velocity+=(clamp(scrollDelta,-30,30)-velocity)*(1-Math.exp(-dt/100));
   let route=0;

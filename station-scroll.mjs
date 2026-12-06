@@ -42,3 +42,54 @@ export function createTourScroll() {
     }
   };
 }
+
+export function createScrollStop() {
+  let phase = 'approach';
+  let previous = 0;
+  let photoY = 0, windowY = 0;
+  let settled = false;
+
+  function reset(position) {
+    phase = 'approach';
+    previous = position;
+    settled = false;
+  }
+
+  return {
+    get active() { return phase !== 'approach'; },
+    limit(target, photoPosition, windowPosition, direct) {
+      photoY = photoPosition;
+      windowY = windowPosition;
+      if (direct) {
+        reset(target);
+        return target;
+      }
+      if (phase === 'leaving') return windowY;
+      if (phase === 'held') return photoY;
+      if (previous < photoY && target >= photoY) {
+        phase = 'held';
+        return photoY;
+      }
+      previous = target;
+      return target;
+    },
+    displayed(position) {
+      if (phase === 'approach') return false;
+      const wasSettled = settled;
+      settled = Math.abs(position - (phase === 'held' ? photoY : windowY)) < 2;
+      return phase === 'held' && settled && !wasSettled;
+    },
+    input(direction, fresh) {
+      if (phase === 'approach') return false;
+      if (direction < 0 || (phase === 'leaving' && fresh && settled)) {
+        reset(phase === 'held' ? photoY : windowY);
+        return false;
+      }
+      if (phase === 'held' && fresh && settled) {
+        phase = 'leaving';
+        settled = false;
+      }
+      return true;
+    }
+  };
+}

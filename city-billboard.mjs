@@ -436,7 +436,7 @@ const mediaReady=fetch(asset('portfolio-media.json?v=89'))
     tune();
     return true;
   }).catch(()=>false);
-const imagesReady=fetch(asset('archive-images.json?v=94'))
+const imagesReady=fetch(asset('archive-images.json?v=100'))
   .then(response=>{
     if(!response.ok)throw new Error('Image archive unavailable');
     return response.json();

@@ -1,10 +1,10 @@
 import {createEntranceFilm} from './entrance-film.mjs?v=67';
 import {createRouteFollower} from './station-camera.mjs?v=44';
-import {equipmentStillView,placeInEquipmentView} from './station-equipment-camera.mjs?v=91';
+import {equipmentFrameAt} from './station-equipment-camera.mjs?v=92';
 import {createSignalEntrance} from './signal-entry.mjs?v=81';
 import {createStoryMotion,roomScrollProgress} from './story-motion.mjs?v=90';
-import {createStationArchive} from './station-archive.mjs?v=91';
-import {createStationRecords} from './station-records.mjs?v=91';
+import {createStationArchive} from './station-archive.mjs?v=92';
+import {createStationRecords} from './station-records.mjs?v=92';
 const $=selector=>document.querySelector(selector),$$=selector=>[...document.querySelectorAll(selector)];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)'),base=new URL('./',import.meta.url),asset=path=>new URL(path,base).href;
 if(/^#(?:short-\d+|image-(?:city|cctv|signals|relay)|gif-\d+)$/.test(location.hash)){
@@ -105,7 +105,7 @@ film.setAttribute('aria-hidden','true');
 film.hidden=true;
 modelCanvas?.after(film);
 const filmContext=modelCanvas?film.getContext('2d',{alpha:false}):null;
-const filmCache=new Map();let filmWanted='',fallbackView=null;
+const filmCache=new Map();let filmWanted='',paintedEquipment=null;
 function loadFilmImage(url,priority='auto'){
   const cached=filmCache.get(url);
   if(cached)return cached;
@@ -118,30 +118,24 @@ function loadFilmImage(url,priority='auto'){
       item.image=image;
       resolve(image);
     };
-    image.onerror=()=>resolve(null);
+    image.onerror=()=>{item.failed=true;resolve(null);};
   })};
   image.src=url;
   filmCache.set(url,item);
   return item;
 }
-function paintBackdrop(source,next,mix=0,view=null){
+function paintBackdrop(source,next,mix=0){
   if(!filmContext||!source.naturalWidth||!source.naturalHeight)return false;
-  const width=view?innerWidth:source.naturalWidth,height=view?innerHeight:source.naturalHeight;
+  const width=source.naturalWidth,height=source.naturalHeight;
   if(film.width!==width)film.width=width;
   if(film.height!==height)film.height=height;
-  function paint(image){
-    if(!view){filmContext.drawImage(image,0,0,width,height);return;}
-    const scale=Math.max(width/image.naturalWidth,height/image.naturalHeight);
-    const imageWidth=image.naturalWidth*scale,imageHeight=image.naturalHeight*scale;
-    const left=(width-imageWidth)*view.zoom/2+view.x,top=(height-imageHeight)*view.zoom/2+view.y;
-    filmContext.drawImage(image,left,top,imageWidth*view.zoom,imageHeight*view.zoom);
-  }
-  paint(source);
+  filmContext.drawImage(source,0,0,width,height);
   if(next&&mix){
     filmContext.globalAlpha=mix;
-    paint(next);
+    filmContext.drawImage(next,0,0,width,height);
     filmContext.globalAlpha=1;
   }
+  paintedEquipment=null;
   if(film.hidden)document.body.classList.add('room-fallback-ready');
   film.hidden=false;
   film.classList.remove('backdrop-released','entrance-film-visible');
@@ -190,14 +184,55 @@ async function queueScene(){
   if(sceneReady||sceneQueued)return;
   sceneQueued=true;
   try{
-    const {createRetroRenderer}=await import('./retro-renderer.mjs?v=91');
+    const {createRetroRenderer}=await import('./retro-renderer.mjs?v=92');
     model=await createRetroRenderer(modelCanvas,{reduced:reduced.matches});
     model?.setState(state);
   }catch(error){console.warn('Using the matching render fallback.',error);}
   sceneReady=true;
 }
-function fallbackFilm(route,view){
+let equipmentFrames,loadingEquipment;
+function loadRouteImage(url,keep){
+  const item=loadFilmImage(url);
+  if(filmCache.size>36){
+    for(const old of filmCache.keys()){
+      if(!keep.includes(old)){filmCache.delete(old);break;}
+    }
+  }
+  return item;
+}
+function paintEquipmentFrame(route,layout){
+  const number=equipmentFrameAt(route,reduced.matches);
+  if(number===null)return false;
+  loadingEquipment??=fetch(asset('assets/station-views/equipment/poses.json?v=92'))
+    .then(response=>response.ok?response.json():null)
+    .then(data=>{equipmentFrames=data;})
+    .catch(()=>{});
+  const reel=equipmentFrames?.[layout];
+  if(!reel)return false;
+  const source=index=>reel.frames[index]?.source??index;
+  const pose=reel.frames[source(number)];
+  if(!pose)return false;
+  const frameUrl=number=>asset(`assets/station-views/equipment/${layout}-${number}.webp?v=92`);
+  const url=frameUrl(source(number));
+  if(filmCache.get(url)?.failed)return false;
+  if(filmWanted===url)return true;
+  filmWanted=url;
+  const frame=loadRouteImage(url,[url]);
+  function show(image){
+    if(image&&filmWanted===url&&paintBackdrop(image)){
+      paintedEquipment={...pose,width:reel.width,height:reel.height,chapter:Math.round(route)};
+    }
+  }
+  if(frame.image)show(frame.image);
+  else frame.ready.then(image=>{if(image)show(image);else if(filmWanted===url)filmWanted='';});
+  for(const offset of [-1,1,2,3]){
+    if(reel.frames[number+offset])loadRouteImage(frameUrl(source(number+offset)),[url]);
+  }
+  return true;
+}
+function fallbackFilm(route){
   const layout=layoutName();
+  if(paintEquipmentFrame(route,layout))return;
   const position=route*90;
   const low=Math.floor(position),high=Math.ceil(position),mix=position-low;
   const frameUrl=n=>{
@@ -205,21 +240,13 @@ function fallbackFilm(route,view){
     return asset(`assets/station-views/${layout}-route-${String(n).padStart(3,'0')}.jpg?v=${version}`);
   };
   const urls=(low===high?[low]:[low,high]).map(frameUrl);
-  const key=urls.join('|')+'|'+mix.toFixed(4)+(view?'|'+innerWidth+'x'+innerHeight:'');if(key===filmWanted)return;filmWanted=key;
-  function load(url){
-    const item=loadFilmImage(url);
-    if(filmCache.size>36){
-      for(const [old]of filmCache){
-        if(!urls.includes(old)){filmCache.delete(old);break;}
-      }
-    }
-    return item;
-  }
+  const key=urls.join('|')+'|'+mix.toFixed(4);if(key===filmWanted)return;filmWanted=key;
+  const load=url=>loadRouteImage(url,urls);
   const opening=position===0,poster=opening?openingPoster(layout):null;
   const show=([image,next])=>{
     if(filmWanted!==key)return;
     if(opening&&poster?.image)paintBackdrop(poster.image);
-    else if(image)paintBackdrop(image,next,mix,view);
+    else if(image)paintBackdrop(image,next,mix);
   };
   if(opening&&poster?.image)show([]);
   else{
@@ -232,9 +259,11 @@ function fallbackFilm(route,view){
 }
 
 function fallbackPoint(key,index){
-  const variant=innerWidth/innerHeight<.8?'portrait':'landscape',entry=poses?.[variant]?.[index],point=entry?.anchors?.[key];if(!point)return null;
+  const variant=layoutName();
+  const entry=paintedEquipment?.chapter===index+1?paintedEquipment:poses?.[variant]?.[index];
+  const point=entry?.anchors?.[key];if(!point)return null;
   const scale=Math.max(innerWidth/entry.width,innerHeight/entry.height);
-  const projected=placeInEquipmentView({x:innerWidth/2+(point.x-entry.width/2)*scale,y:innerHeight/2+(point.y-entry.height/2)*scale,width:point.width?point.width*scale:null,height:point.height?point.height*scale:null},fallbackView);
+  const projected={x:innerWidth/2+(point.x-entry.width/2)*scale,y:innerHeight/2+(point.y-entry.height/2)*scale,width:point.width?point.width*scale:null,height:point.height?point.height*scale:null};
   projected.visible=projected.x>-innerWidth*.1&&projected.x<innerWidth*1.1&&projected.y>-innerHeight*.1&&projected.y<innerHeight*1.1;
   return projected;
 }
@@ -298,7 +327,6 @@ function frame(now){
   route=routeFollower.step(route,dt);activeChapter=Math.round(route);activeScene=activeChapter-1;
   const travelling=Math.abs(route-activeChapter)>.115,progress=route-activeChapter;
   storyMotion.update(route);stationArchive?.tick(route,now);
-  fallbackView=model?null:equipmentStillView(route,innerWidth,innerHeight,reduced.matches);
   if(model){
     model.draw(now,{object:activeScene,route,progress,pointer:reduced.matches?[0,0]:pointer,velocity:reduced.matches?0:velocity,dragging:Boolean(drag)});
     filmWanted='';
@@ -308,8 +336,9 @@ function frame(now){
       entryFilm?.release();
       document.body.classList.add('webgl-ready');
     }
-  }else if(modelCanvas)fallbackFilm(route,fallbackView);
-  for(const scope of $$('[data-device]'))scope.hidden=Number(scope.dataset.device)!==activeScene||travelling||(!model&&!poses);
+  }else if(modelCanvas)fallbackFilm(route);
+  const fallbackView=!model&&paintedEquipment?.chapter===activeChapter?paintedEquipment:null;
+  for(const scope of $$('[data-device]'))scope.hidden=Number(scope.dataset.device)!==activeScene||travelling||(!model&&!poses&&!fallbackView);
   for(const button of $$('[data-anchor]')){
     if(button.closest('[hidden]'))continue;let p=anchorPoint(button.dataset.anchor);if(!model&&button.dataset.plug!==undefined){const i=Number(button.dataset.plug);p=state.plugs[i]?fallbackPoint(i?'plug-b':'plug-a',2):drag?.index===i?{x:drag.point[0],y:drag.point[1],visible:true}:fallbackPoint(i?'cable-b':'cable-a',2);}
     if(!p)continue;button.style.left=p.x+'px';button.style.top=p.y+'px';button.style.visibility=p.visible?'visible':'hidden';if(button.dataset.road||button.dataset.signal){const posePoint=p;if(posePoint?.width){button.style.width=posePoint.width+'px';button.style.height=Math.max(10,posePoint.height)+'px';}}

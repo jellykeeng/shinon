@@ -1,7 +1,6 @@
 import {archiveItems,archivePaths,archiveHome,archiveAsset,firstItemForScreen,mainFilmScreen,screenTitles,archivePose,filmControls,drawPowerMark} from './station-archive-data.mjs?v=48';
 import {createStationFilm} from './station-film.mjs?v=36';
-import {pinSurface} from './station-projection.mjs?v=40';
-import {placeInEquipmentView} from './station-equipment-camera.mjs?v=91';
+import {coverFrame,pinSurface} from './station-projection.mjs?v=92';
 
 export function createStationArchive({reduced,getModel,ready,onActivate=()=>{},sound=()=>{}}){
   const items=archiveItems,byId=id=>items.findIndex(item=>item.id===id),wrap=i=>(i+items.length)%items.length;
@@ -134,9 +133,8 @@ export function createStationArchive({reduced,getModel,ready,onActivate=()=>{},s
   }
   function projectionFor(screen,view=null){
     const model=getModel();if(model)return model.projectScreen(screen);
-    const pose=fallbackPose(),value=pose?.screens?.[screen];if(!value)return null;
-    const scale=Math.max(innerWidth/pose.width,innerHeight/pose.height),ox=(innerWidth-pose.width*scale)/2,oy=(innerHeight-pose.height*scale)/2;
-    const corners=value.corners.map(p=>placeInEquipmentView({x:p.x*scale+ox,y:p.y*scale+oy,z:p.z},view));
+    const pose=view??fallbackPose(),value=pose?.screens?.[screen];if(!value)return null;
+    const corners=value.corners.map(coverFrame(pose));
     return {...value,corners,visible:value.visible&&corners.some(point=>point.x>0&&point.x<innerWidth&&point.y>0&&point.y<innerHeight)};
   }
   function controlPoint(name){

@@ -8,14 +8,14 @@ import {archivePose,archiveItems,mainFilmScreen,filmControls} from './station-ar
 import {createScreenMedia} from './station-screen-media.mjs?v=48';
 import {createStationCctv} from './station-cctv.mjs?v=65';
 import {stationPose,cityAiPose,cityPrologueMix} from './station-camera.mjs?v=44';
-import {cameraOnEquipment} from './station-equipment-camera.mjs?v=91';
+import {cameraOnEquipment} from './station-equipment-camera.mjs?v=92';
 import {createCityAIRobot,batchAsset,CITY_SCALE,CITY_AI_POSITION} from './ai-terminal.mjs?v=27';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const colour={ink:0x182627,steel:0x58675b,cream:0xd4c39c,red:0xb05245,amber:0xc9a35b,green:0x799d7a};
 const V=()=>new THREE.Vector3();
 const cityAspect=1.51;
-const scenePixelBudget=4200000;
+const scenePixelBudget=5600000;
 function renderSize(width,height,scale,pixelBudget,maxEdge){
   const ratio=Math.min(scale,Math.sqrt(pixelBudget/(width*height)),maxEdge/width,maxEdge/height);
   return [Math.max(1,Math.floor(width*ratio)),Math.max(1,Math.floor(height*ratio))];
@@ -148,7 +148,9 @@ export async function createRetroRenderer(canvas,{reduced=false,poster=false}={}
   }}
   function resize(){
     width=Math.max(1,innerWidth);height=Math.max(1,innerHeight);
-    const scale=poster?1:clamp(devicePixelRatio||1,1.25,2);
+    // Allocate at display density from the first frame. Camera moves never
+    // change the framebuffer size or resample a previously rendered room.
+    const scale=poster?1:clamp(devicePixelRatio||1,1.35,3);
     const [renderWidth,renderHeight]=renderSize(width,height,scale,scenePixelBudget,maxEdge);
     renderer.setSize(renderWidth,renderHeight,false);
     target.setSize(renderWidth,renderHeight);

@@ -12,3 +12,9 @@ export function pinSurface(element,corners,width,height) {
     0,0,1,0,a.x,a.y,0,1
   ].join(',')+')';
 }
+
+export function coverFrame({width,height},viewportWidth=innerWidth,viewportHeight=innerHeight){
+  const scale=Math.max(viewportWidth/width,viewportHeight/height);
+  const left=(viewportWidth-width*scale)/2,top=(viewportHeight-height*scale)/2;
+  return point=>({...point,x:left+point.x*scale,y:top+point.y*scale});
+}

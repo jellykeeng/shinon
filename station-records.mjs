@@ -1,7 +1,6 @@
 import {stationPose} from './station-camera.mjs?v=27';
 import {manualStand,operatorManual,recordSurface} from './station-records-data.mjs?v=47';
-import {pinSurface} from './station-projection.mjs?v=40';
-import {placeInEquipmentView} from './station-equipment-camera.mjs?v=91';
+import {coverFrame,pinSurface} from './station-projection.mjs?v=92';
 import {mountPaperTurn} from './manual-paper-turn.mjs?v=61';
 
 const picture = (name,alt,width=820,height=343,format='png') => `
@@ -113,7 +112,7 @@ const recordsMarkup = `
     </div>
   </dialog>`;
 
-function fallbackProjection(route,view) {
+function fallbackProjection(route) {
   const w=innerWidth,h=innerHeight;
   const [frameW,frameH]=w/h<.8?[390,844]:[1280,720];
   const {position,target,fov}=stationPose(route,frameW/frameH);
@@ -126,7 +125,7 @@ function fallbackProjection(route,view) {
   return point=>{
     const relative=point.map((value,i)=>value-position[i]);
     const depth=dot(relative,forward);
-    return placeInEquipmentView({x:w/2+zoom*dot(relative,right)/depth,y:h/2-zoom*dot(relative,up)/depth,depth},view);
+    return {x:w/2+zoom*dot(relative,right)/depth,y:h/2-zoom*dot(relative,up)/depth,depth};
   };
 }
 
@@ -412,8 +411,9 @@ export function createStationRecords({reduced,sound}) {
       }
       if(active&&Math.abs(route-record.floor)<.105) {
         if(model)surface=model.projectRecord(record);
+        else if(view)surface=view.manual?.map(coverFrame(view));
         else{
-          project=fallbackProjection(route,view);
+          project=fallbackProjection(route);
           surface=recordSurface(record).map(project);
         }
       }
@@ -426,7 +426,7 @@ export function createStationRecords({reduced,sound}) {
       const width=Math.max(...xs)-left,height=Math.max(...ys)-top;
       const x=left+width/2,y=top+height/2;
       const visible=x>4&&x<innerWidth-4&&y>4&&y<innerHeight-4;
-      art.hidden=!visible||Boolean(model);
+      art.hidden=!visible||!project;
       button.hidden=!visible;
       standArt.hidden=!visible||!project;
       if(!visible)return;

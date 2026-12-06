@@ -1,135 +1,129 @@
 import {roomPose} from './station-camera.mjs?v=44';
-import {operatorManual,recordSurface} from './station-records-data.mjs?v=47';
-import {mainFilmScreen,screenCenters} from './station-archive-data.mjs?v=48';
 
-const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
-const subtract=(a,b)=>a.map((value,index)=>value-b[index]);
-const lerp=(a,b,amount)=>a+(b-a)*amount;
-const mix=(a,b,amount)=>a.map((value,index)=>lerp(value,b[index],amount));
-const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-const unit=vector=>{const length=Math.hypot(...vector);return vector.map(value=>value/length);};
-const box=(min,max)=>[min[0],max[0]].flatMap(x=>[min[1],max[1]].flatMap(y=>[min[2],max[2]].map(z=>[x,y,z])));
-const monitor=screenCenters[mainFilmScreen];
-const signalBounds=box([-1.95,10.29,-3.25],[2.22,10.63,-2.86]);
-const keySlope=Math.atan2(.927827,.373011);
-const roadCorners=[-4.84,4.84].flatMap(x=>[-1.105,1.105].map(y=>[
-  .14+x,8.9602116+.4020263*4.72+y*Math.cos(keySlope)+.18*Math.sin(keySlope),
-  -4.72-y*Math.sin(keySlope)+.18*Math.cos(keySlope)
-]));
+const mix=(a,b,t)=>a.map((value,index)=>value+(b[index]-value)*t);
+const clamp=value=>Math.min(1,Math.max(0,value));
+const ease=t=>t*t*(3-2*t);
 
-const shots={
-  manual:{
-    subject:operatorManual.position,bounds:recordSurface(operatorManual),
-    eye:[.40,19.48,3.98],target:[2.39,17.26,1.88],fov:[34,49],zoom:2.8
+function bezier(start,leave,arrive,end,t){
+  const a=mix(start,leave,t),b=mix(leave,arrive,t),c=mix(arrive,end,t);
+  return mix(mix(a,b,t),mix(b,c,t),t);
+}
+
+// All eyes and handles are in the station's world coordinates. Wide and
+// narrow views walk the same aisles, with extra room to frame the whole desk.
+const tours=[
+  {
+    floor:0,
+    stops:[
+      {at:.994},
+      {
+        at:1.040,hold:1.054,
+        eye:[1.48,18.89,2.93],aim:[2.42,17.13,1.62],
+        narrowEye:[1.07,18.96,3.13],narrowAim:[2.64,17.17,1.88],
+        turn:[[-.70,19.04,5.55],[.70,19.12,3.72]]
+      },
+      {
+        at:1.089,hold:1.101,
+        eye:[2.32,19.71,-2.82],aim:[4.67,19.63,-2.89],
+        narrowEye:[1.87,19.88,-2.96],narrowAim:[4.67,19.32,-2.40],
+        turn:[[.69,18.96,1.63],[1.10,19.75,-2.13]]
+      },
+      {at:1.123,turn:[[1.65,19.95,-.98],[-1.40,19.10,3.83]]}
+    ]
   },
-  monitors:{
-    subject:monitor,bounds:box([4.64,19.12,-3.07],[4.70,20.13,-1.69]),
-    eye:[1.02,19.91,-.92],target:[4.67,19.58,-2.66],fov:[41,57],zoom:2.35
+  {
+    floor:1,
+    stops:[
+      {at:1.896},
+      {
+        at:1.978,hold:2.029,
+        eye:[-2.22,13.44,1.27],aim:[.04,11.18,-4.46],
+        narrowEye:[-.60,13.60,5.78],narrowAim:[.20,10.80,-4.40],
+        turn:[[-1.72,12.72,5.55],[-2.84,13.44,2.60]],
+        narrowTurn:[[-1.14,12.95,6.10],[-1.23,13.40,6.04]]
+      },
+      {
+        at:2.075,hold:2.095,
+        eye:[1.44,12.89,-1.00],aim:[.16,10.82,-3.34],
+        narrowEye:[1.26,12.98,.80],narrowAim:[.18,10.62,-3.08],
+        turn:[[-1.76,13.18,.40],[.11,12.81,-1.03]],
+        narrowTurn:[[-.24,13.12,4.18],[.91,12.86,2.30]]
+      },
+      {at:2.123,turn:[[2.08,12.65,.09],[1.91,12.31,4.74]]}
+    ]
   },
-  roads:{
-    subject:[.14,10.91,-4.50],bounds:roadCorners.concat(signalBounds),
-    eye:[.14,13.41,2.72],portraitEye:[.14,14.18,2.65],target:[.14,11.39,-4.31],portraitY:11.05,fov:[45,73],zoom:1.32
-  },
-  signals:{
-    subject:[.134,10.44,-3.055],bounds:signalBounds,
-    eye:[.14,12.65,1.18],target:[.14,11.51,-3.19],portraitY:10.89,fov:[37,59],zoom:1.85
-  },
-  repair:{
-    subject:[5.43,3.1,-2.22],bounds:box([5.34,.19,-3.78],[5.58,5.12,-.68]),
-    eye:[1.05,3.90,.14],target:[5.42,3.06,-2.42],fov:[44,56],zoom:1.55
-  },
-  cables:{
-    subject:[5.18,1.96,-2.22],bounds:box([4.83,.65,-3.69],[5.49,3.28,-.75]),
-    eye:[2.28,2.97,-.74],target:[5.23,1.99,-2.36],fov:[37,52],zoom:1.98
+  {
+    floor:2,
+    stops:[
+      {at:2.898},
+      {
+        at:2.981,hold:3.026,
+        eye:[1.86,3.74,-.44],aim:[5.43,3.16,-3.13],
+        narrowEye:[1.21,3.67,-.05],narrowAim:[5.31,3.40,-2.31],
+        turn:[[.39,3.74,4.65],[1.97,3.84,1.48]]
+      },
+      {
+        at:3.079,hold:3.101,
+        eye:[2.68,2.41,-3.11],aim:[5.29,1.89,-2.77],
+        narrowEye:[1.24,2.60,-2.89],narrowAim:[5.20,2.39,-2.22],
+        turn:[[2.22,3.42,-1.96],[2.65,2.64,-3.20]]
+      },
+      {at:3.123,turn:[[1.22,2.74,-2.22],[-.87,3.55,3.85]]}
+    ]
   }
-};
-
-// Each sequence returns to the room pose before the pole or window journey begins.
-const sequences=[
-  {floor:0,cues:[[1.013],[1.042,'manual'],[1.056,'manual'],[1.081,'monitors'],[1.099,'monitors'],[1.119]]},
-  {floor:1,cues:[[1.900],[1.966,'roads'],[2.036,'roads'],[2.072,'signals'],[2.096,'signals'],[2.119]]},
-  {floor:2,cues:[[2.902],[2.978,'repair'],[3.038,'repair'],[3.075,'cables'],[3.101,'cables'],[3.119]]}
 ];
 
-function activeSegment(route,reduced){
-  for(const {floor,cues} of sequences){
-    if(route<=cues[0][0]||route>=cues.at(-1)[0])continue;
-    const end=cues.findIndex(([at])=>at>=route);
-    const [startAt,from]=cues[end-1], [endAt,to]=cues[end];
-    const t=(route-startAt)/(endAt-startAt);
-    const amount=reduced?Number(t>=.5):t*t*t*(t*(t*6-15)+10);
-    return {floor,from,to,amount};
+export const equipmentRanges=tours.map(({stops})=>[stops[0].at,stops.at(-1).at]);
+export const equipmentFrameRate=150;
+
+function segmentAt(route){
+  const tour=tours.find(({stops})=>route>stops[0].at&&route<stops.at(-1).at);
+  if(!tour)return null;
+  const {floor,stops}=tour;
+  const end=stops.findIndex(stop=>route<=(stop.hold??stop.at));
+  const from=stops[end-1],to=stops[end];
+  const t=clamp((route-(from.hold??from.at))/(to.at-(from.hold??from.at)));
+  return {floor,stops,from,to,t};
+}
+
+export function equipmentFrameAt(route,reduced=false){
+  const segment=segmentAt(route);
+  if(!segment)return null;
+  const {floor,from,to,t}=segment;
+  if(reduced){
+    const stop=t<.5?from:to;
+    if(!stop.eye)return null;
+    route=(stop.at+stop.hold)/2;
   }
-  return null;
-}
-
-function projection(pose){
-  const forward=unit(subtract(pose.target,pose.position));
-  const right=unit([-forward[2],0,forward[0]]);
-  const up=[-right[2]*forward[1],right[2]*forward[0]-right[0]*forward[2],right[0]*forward[1]];
-  return point=>{
-    const relative=subtract(point,pose.position),depth=dot(relative,forward);
-    return [dot(relative,right)/depth,dot(relative,up)/depth];
-  };
-}
-
-function closePose(name,aspect){
-  const shot=shots[name],portrait=aspect<.8;
-  const position=portrait&&shot.portraitEye?shot.portraitEye:shot.eye;
-  const target=portrait?[shot.subject[0],shot.portraitY??shot.target[1],shot.subject[2]]:shot.target;
-  const pose={position,target,fov:shot.fov[Number(portrait)],roll:0};
-  const projected=shot.bounds.map(projection(pose));
-  const widthLimit=portrait&&name==='roads' ? .95 : .89;
-  const safeFrustum=Math.max(...projected.map(([x,y])=>Math.max(Math.abs(x)/(aspect*widthLimit),Math.abs(y)/.85)));
-  pose.fov=Math.max(pose.fov,Math.atan(safeFrustum)*360/Math.PI);
-  return pose;
+  const [start,end]=equipmentRanges[floor];
+  return Math.min(Math.floor(end*equipmentFrameRate),Math.max(Math.ceil(start*equipmentFrameRate),Math.round(route*equipmentFrameRate)));
 }
 
 export function cameraOnEquipment(base,route,aspect,reduced=false){
-  const segment=activeSegment(route,reduced);
+  const segment=segmentAt(route);
   if(!segment)return base;
-  const {from,to,amount}=segment;
-  const start=from?closePose(from,aspect):base,end=to?closePose(to,aspect):base;
-  return {
+  const {floor,stops,from,to,t}=segment;
+  const wide=roomPose(floor,aspect);
+  const compact=ease(clamp((1.65-aspect)/(aspect<.8?.97:.84)));
+  const eye=stop=>stop.eye?mix(stop.eye,stop.narrowEye??stop.eye,compact):wide.position;
+  const aim=stop=>stop.aim?mix(stop.aim,stop.narrowAim??stop.aim,compact):wide.target;
+  // In reduced motion the camera rests at the next composition.
+  const travel=reduced?Number(t>=.5):ease(t);
+  const [leave,arrive]=to.turn.map((point,i)=>mix(point,to.narrowTurn?.[i]??point,compact));
+  const onRail={
     ...base,
-    position:mix(start.position,end.position,amount),
-    target:mix(start.target,end.target,amount),
-    fov:lerp(start.fov,end.fov,amount),
-    roll:lerp(start.roll||0,end.roll||0,amount)
+    position:bezier(eye(from),leave,arrive,eye(to),travel),
+    target:mix(aim(from),aim(to),travel),
+    fov:wide.fov,
+    roll:0
   };
-}
-
-// Reframe the existing render on devices that use the still-image station.
-// The same transform is used for its interactive hit surfaces.
-export function equipmentStillView(route,width,height,reduced=false){
-  const segment=activeSegment(route,reduced);
-  if(!segment)return null;
-  const portrait=width/height<.8;
-  const [frameW,frameH]=portrait?[390,844]:[1280,720];
-  const fit=Math.max(width/frameW,height/frameH),imageW=frameW*fit,imageH=frameH*fit;
-  const left=(width-imageW)/2,top=(height-imageH)/2;
-  const pose=roomPose(segment.floor,frameW/frameH);
-  const project=projection(pose),focal=imageH/(2*Math.tan(pose.fov*Math.PI/360));
-  const pixels=point=>{const [x,y]=project(point);return [focal*x+imageW/2,imageH/2-focal*y];};
-  function framing(name){
-    if(!name)return [1,0,0];
-    const shot=shots[name],[x,y]=pixels(shot.subject);
-    const limits=shot.bounds.map(pixels);
-    const span=index=>Math.max(...limits.map(point=>point[index]))-Math.min(...limits.map(point=>point[index]));
-    const zoom=Math.max(1,Math.min(shot.zoom,width*.89/span(0),height*.83/span(1)));
-    const preferredX=!portrait&&(name==='manual'||name==='monitors'||name==='repair'||name==='cables')?.56:.50;
-    const xOffset=clamp(width*preferredX-x*zoom,width-imageW*zoom,0);
-    const yOffset=clamp(height*.53-y*zoom,height-imageH*zoom,0);
-    return [zoom,xOffset-left*zoom,yOffset-top*zoom];
-  }
-  const [zoom,x,y]=mix(framing(segment.from),framing(segment.to),segment.amount);
-  return {zoom,x,y};
-}
-
-export function placeInEquipmentView(point,view){
-  if(!view)return point;
-  const {zoom,x,y}=view;
-  return {...point,x:point.x*zoom+x,y:point.y*zoom+y,
-    width:point.width==null?point.width:point.width*zoom,
-    height:point.height==null?point.height:point.height*zoom};
+  // Keep the existing approach and departure continuous at the ends of the rail.
+  const join=ease(clamp(Math.min((route-stops[0].at)/.011,(stops.at(-1).at-route)/.011)));
+  return join===1?onRail:{
+    ...base,
+    position:mix(base.position,onRail.position,join),
+    target:mix(base.target,onRail.target,join),
+    fov:base.fov+(wide.fov-base.fov)*join,
+    roll:(base.roll??0)*(1-join)
+  };
 }

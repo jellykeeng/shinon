@@ -33,7 +33,7 @@ html:has(#entry-dialog){scrollbar-gutter:stable}
 
 .home-hero .scene-sticky::before{content:none!important}
 .station-chapter .scene-sticky{min-height:0}
-#brand-story{height:250svh}#watch{height:370svh}#signal{height:300svh}#repair{height:220svh}
+#brand-story{height:195svh}#watch{height:290svh}#signal{height:235svh}#repair{height:180svh}
 .station-vignette,.story-shade{position:fixed;inset:0;z-index:4;pointer-events:none}
 .station-vignette{background:radial-gradient(ellipse at 57% 44%,transparent 44%,#0c1b2426 100%)}
 .station-story{position:fixed;inset:0;z-index:8;pointer-events:none}
@@ -62,7 +62,7 @@ html:has(#entry-dialog){scrollbar-gutter:stable}
 .model-control[data-road],.model-control[data-signal]{min-width:0;min-height:0}
 @media(max-width:900px) and (min-width:651px){.room-copy>p{font-size:20px}.room-copy h2{font-size:37px}.signal-copy{top:12%;width:44vw}.signal-copy h2{font-size:36px}.signal-copy>p{font-size:19px}}
 @media(max-width:650px){
- #brand-story{height:230svh}#watch{height:360svh}#signal{height:280svh}#repair{height:210svh}
+ #brand-story{height:180svh}#watch{height:275svh}#signal{height:220svh}#repair{height:165svh}
  .room-copy{left:22px;right:22px;top:auto;bottom:65px;width:auto}
  .room-copy h2{font-size:35px;line-height:1.0;margin-bottom:16px}.room-copy>p{font-size:20px;line-height:1.37}
  .signal-copy{top:auto;bottom:65px;width:auto}.signal-copy h2{font-size:32px;margin-bottom:14px}.signal-copy>p{font-size:19px}

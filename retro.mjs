@@ -1,6 +1,6 @@
 import {createEntranceFilm} from './entrance-film.mjs?v=67';
 import {inWatchRoom,windowExitEnd} from './station-camera.mjs?v=95';
-import {createScrollStop,createTourScroll} from './station-scroll.mjs?v=107';
+import {createScrollStop,createTourScroll} from './station-scroll.mjs?v=108';
 import {equipmentFrameAt,equipmentFrameRate,equipmentRanges} from './station-equipment-camera.mjs?v=95';
 import {createSignalEntrance} from './signal-entry.mjs?v=81';
 import {createStoryMotion,repairScrollStops,roomScrollProgress} from './story-motion.mjs?v=107';

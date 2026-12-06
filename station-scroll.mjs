@@ -1,6 +1,7 @@
 const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
-const wheelSensitivity = .32;
-const maxViewportsPerSecond = .58;
+const wheelSensitivity = .48;
+// The shorter scroll track still gives the camera time to frame each stop.
+const maxViewportsPerSecond = .48;
 const maxTravel = (dt, height) => height * maxViewportsPerSecond * dt / 1000;
 
 export function createTourScroll() {
@@ -16,8 +17,8 @@ export function createTourScroll() {
   return {
     queueWheel(delta, height) {
       if ((pending + wheelRemainder) * delta < 0) clearWheel();
-      const distance = clamp(delta * wheelSensitivity, height * .12);
-      pending = clamp(pending + distance, height * .19);
+      const distance = clamp(delta * wheelSensitivity, height * .16);
+      pending = clamp(pending + distance, height * .26);
     },
     clearWheel,
     wheelStep(dt, height) {

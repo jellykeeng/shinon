@@ -1,21 +1,44 @@
 @media (hover: hover) and (pointer: fine) {
   .home-page, .archive-page {
     --cursor-signal: url("./assets/cursors/signal-pointer.png") 2 2;
-    --cursor-signal-ready: url("./assets/cursors/signal-pointer-ready.png") 2 2;
-    --cursor-signal-held: url("./assets/cursors/signal-pointer-held.png") 2 2;
     cursor: var(--cursor-signal), auto;
   }
   :is(.home-page, .archive-page) :is(a[href], button:enabled, [role="button"], input[type="range"]:enabled):not(.manual-corner, [aria-disabled="true"]) {
-    cursor: var(--cursor-signal-ready), pointer;
-  }
-  :is(.home-page, .archive-page) :is(a[href], button:enabled, [role="button"], input[type="range"]:enabled):active:not(.manual-corner, [aria-disabled="true"]) {
-    cursor: var(--cursor-signal-held), pointer;
-  }
-  .has-webgl.is-walking:not(.is-locked) .city-stage {
-    cursor: var(--cursor-signal), grab;
-  }
-  .has-webgl.is-walking:not(.is-locked) .city-stage.is-dragging {
-    cursor: var(--cursor-signal-held), grabbing;
+    cursor: var(--cursor-signal), pointer;
   }
   .manual-leaf { cursor: text; }
+
+  :is(body.station-pointer-active:not(:has(dialog[open], .is-locked)), #entry-dialog.station-pointer-active[open]),
+  :is(body.station-pointer-active:not(:has(dialog[open], .is-locked)), #entry-dialog.station-pointer-active[open]) * {
+    cursor: none !important;
+  }
+  :is(body.station-pointer-active:not(:has(dialog[open], .is-locked)), #entry-dialog.station-pointer-active[open]) > .station-pointer {
+    display: block;
+  }
+}
+
+.station-pointer {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483647;
+  width: 26px;
+  height: 28px;
+  pointer-events: none;
+}
+.station-pointer > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.station-pointer :is(.ready, .held) {
+  opacity: 0;
+  transition: opacity .09s ease-out;
+}
+.station-pointer.is-ready > .ready,
+.station-pointer.is-held > .held {
+  opacity: 1;
 }

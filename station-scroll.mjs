@@ -44,16 +44,16 @@ export function createTourScroll() {
 }
 
 export function createScrollStop() {
-  const exitDuration = 1450;
-  const readGrace = 650;
-  const onwardDistance = 18;
+  const exitDurations = [950, 1510, 640];
+  const readGrace = 900;
+  const onwardDistance = 36;
   let phase = 'approach';
   let previous = 0;
   let photoY = 0;
   let settledAt = null;
   let onward = 0;
   let queuedExit = false;
-  let exitStarted = 0;
+  let exitElapsed = 0;
 
   function reset(position) {
     phase = 'approach';
@@ -61,33 +61,34 @@ export function createScrollStop() {
     settledAt = null;
     onward = 0;
     queuedExit = false;
-  }
-
-  function startExit(now) {
-    phase = 'leaving';
-    exitStarted = now;
-    queuedExit = false;
+    exitElapsed = 0;
   }
 
   return {
     get active() { return phase !== 'approach'; },
     get exiting() { return phase === 'leaving'; },
     get position() { return previous; },
-    limit(target, photoPosition, outsidePosition, direct, now, reduced = false) {
-      photoY = photoPosition;
+    limit(target, stops, direct, dt, reduced = false) {
+      photoY = stops[0];
       if (direct) {
         reset(target);
         return target;
       }
       if (phase === 'leaving') {
-        // A new gesture starts one complete walk, even if no more events arrive.
-        const t = reduced ? 1 : Math.min(1, Math.max(0, (now - exitStarted) / exitDuration));
-        if (t === 1) {
-          reset(outsidePosition);
-          return outsidePosition;
+        // Spend time turning toward the window, crossing it, and on the view outside.
+        // A stalled frame should not advance the visible walk by its entire delay.
+        exitElapsed += Math.min(dt, 1000 / 30);
+        let remaining = reduced ? Infinity : exitElapsed;
+        for (const [index, duration] of exitDurations.entries()) {
+          if (remaining < duration) {
+            const t = remaining / duration;
+            const blend = t * t * (3 - 2 * t);
+            previous = stops[index] + (stops[index + 1] - stops[index]) * blend;
+            return previous;
+          }
+          remaining -= duration;
         }
-        const blend = t * t * (3 - 2 * t);
-        previous = photoY + (outsidePosition - photoY) * blend;
+        reset(stops.at(-1));
         return previous;
       }
       if (phase === 'held') return photoY;
@@ -100,13 +101,13 @@ export function createScrollStop() {
       return target;
     },
     displayed(position, now) {
-      if (phase !== 'held' || settledAt !== null || Math.abs(position - photoY) >= 2) return false;
-      settledAt = now;
-      if (queuedExit) {
-        startExit(now);
-        return false;
+      if (phase !== 'held') return false;
+      const justSettled = settledAt === null && Math.abs(position - photoY) < 2;
+      if (justSettled) settledAt = now;
+      if (queuedExit && settledAt !== null && now - settledAt >= readGrace) {
+        phase = 'leaving';
       }
-      return true;
+      return justSettled;
     },
     input(direction, fresh, now) {
       if (phase === 'approach') return false;
@@ -118,10 +119,7 @@ export function createScrollStop() {
         // Another gesture may arrive before the previous wheel momentum has
         // gone quiet. After a short reading pause, allow sustained input too.
         if (settledAt !== null && now - settledAt >= readGrace) onward += direction;
-        if (fresh || onward >= onwardDistance) {
-          if (settledAt !== null) startExit(now);
-          else queuedExit = true;
-        }
+        if (fresh || onward >= onwardDistance) queuedExit = true;
       }
       return true;
     }

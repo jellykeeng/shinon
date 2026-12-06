@@ -19,7 +19,7 @@
   text-wrap:pretty;
   text-shadow:0 2px 14px #071014e0;
 }
-.opening-lead,.room-copy,.outside-copy{will-change:transform}
+.opening-lead,.room-copy{will-change:transform}
 
 .story-shade{opacity:var(--copy-shade,.52)}
 .story-shade::before,.story-shade::after{content:"";position:absolute;inset:0}
@@ -40,7 +40,7 @@
 @media(min-width:901px){.cctv-copy{width:min(402px,32vw)}}
 .signal-copy{top:16%;width:min(430px,34vw)}
 .repair-copy{top:22%}
-.exit-scene .outside-copy{left:var(--copy-gutter);right:var(--copy-gutter);bottom:12%}
+.station-story .outside-copy{left:var(--copy-gutter);right:var(--copy-gutter);bottom:12%}
 .outside-copy>p{font-size:clamp(64px,8.4vw,134px);line-height:.91;letter-spacing:-.02em}
 .outside-copy .home-works{margin-top:36px}
 .home-works>a{position:relative;overflow:hidden;padding-bottom:7px}
@@ -72,7 +72,7 @@
   .signal-copy>p{font-size:18px}
   .repair-copy{top:118px;bottom:auto}
   .repair-copy>p{font-size:18px}
-  .exit-scene .outside-copy{bottom:11%}
+  .station-story .outside-copy{bottom:11%}
   .outside-copy>p{font-size:17.5vw;line-height:.94}
   .outside-copy .home-works{margin-top:32px}
   .home-works>a{padding-block:18px;font-size:21px}
@@ -104,6 +104,7 @@
 .photo-continue:is(:hover,:focus-visible){text-decoration:underline}
 
 @media(prefers-reduced-motion:reduce){
-  .opening-lead,.story-copy,.outside-copy{will-change:auto}
+  .opening-lead,.story-copy{will-change:auto}
+  .station-story .outside-copy{transition:none}
   .work-label>span,.work-arrow{transition:none!important}
 }

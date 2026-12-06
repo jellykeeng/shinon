@@ -1,4 +1,4 @@
-import {cityAiPose, stationPose, windowExitStart} from './station-camera.mjs?v=95';
+import {cityAiPose, stationPose, windowExitStart, windowExitEnd} from './station-camera.mjs?v=95';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const smooth = value => {
@@ -7,8 +7,13 @@ const smooth = value => {
 };
 const readThrough = [0, .49, .30, .51];
 const hold = [0, .12, .105, windowExitStart - 3];
-// Route 3.17 is in the middle of the existing photograph pose.
-export const repairPhotoScroll = (3.17 - 3) * readThrough[3] / hold[3];
+export const repairScrollStops = [
+  // Route 3.17 is in the middle of the existing photograph pose.
+  (3.17 - 3) * readThrough[3] / hold[3],
+  readThrough[3],
+  readThrough[3] + (1 - readThrough[3]) * (windowExitEnd - windowExitStart) / (1 - hold[3]),
+  1
+];
 
 // Give the equipment captions time to read while the room and its controls stay in view.
 export function roomScrollProgress(chapter, progress) {
@@ -71,22 +76,23 @@ export function createStoryMotion({reduced}) {
   }));
   const openingLead = document.querySelector('.opening-lead');
   const outside = document.querySelector('.outside-copy');
-  let previousRoute, previousMotion, width, height, anchors = [];
+  let previousRoute, previousMotion, previousExterior, width, height, anchors = [];
 
   return {
-    update(route) {
+    update(route, exteriorVisible = true) {
       const motion = !reduced.matches;
       const resized = width !== innerWidth || height !== innerHeight;
-      if (!resized && route === previousRoute && motion === previousMotion) return;
+      if (!resized && route === previousRoute && motion === previousMotion && exteriorVisible === previousExterior) return;
       previousRoute = route;
       previousMotion = motion;
+      previousExterior = exteriorVisible;
       width = innerWidth;
       height = innerHeight;
       const aspect = width / height;
       if (resized || (motion && !anchors.length)) {
         anchors = motion ? [
           cityAiPose(0, aspect).target,
-          ...[1, 2, 3, 4].map(index => stationPose(index, aspect).target)
+          ...[1, 2, 3].map(index => stationPose(index, aspect).target)
         ] : [];
       }
 
@@ -122,10 +128,9 @@ export function createStoryMotion({reduced}) {
       root.style.setProperty('--copy-shade', (.08 + .44 * captionStrength).toFixed(4));
       root.style.setProperty('--opening-shade', opening.toFixed(4));
       if (outside) {
-        const alpha = smooth((route - 3.74) / .16);
+        const alpha = exteriorVisible ? smooth((route - windowExitEnd) / .18) : 0;
         root.style.setProperty('--outside-copy', alpha.toFixed(4));
-        outside.inert = route < 3.86;
-        if (alpha > 0) translate(outside, offset(4), .65);
+        outside.inert = alpha < .4;
       }
     }
   };

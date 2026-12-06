@@ -87,6 +87,17 @@
   .room-copy>p{font-size:18px}
   .room-copy h2{font-size:32px;margin-bottom:14px}
 }
+.photo-copy{
+  top:auto;
+  bottom:max(48px,10svh);
+  right:var(--copy-gutter);
+  width:auto;
+  max-width:370px;
+  text-shadow:0 2px 8px #091213,0 5px 20px #091213;
+}
+.photo-copy h2{font-size:clamp(24px,4.6svh,42px);margin-bottom:9px}
+.photo-copy>p{font-size:clamp(16px,2.8svh,20px)}
+
 @media(prefers-reduced-motion:reduce){
   .opening-lead,.story-copy,.outside-copy{will-change:auto}
   .work-label>span,.work-arrow{transition:none!important}

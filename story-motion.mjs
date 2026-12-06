@@ -7,7 +7,7 @@ const smooth = value => {
 };
 const readThrough = [0, .49, .30, .51];
 const hold = [0, .12, .105, windowExitStart - 3];
-const repairPhotoDwell = .28;
+const repairPhotoDwell = .36;
 // Route 3.17 is in the middle of the existing photograph pose.
 const repairPhotoAt = (3.17 - 3) * readThrough[3] / hold[3];
 
@@ -73,6 +73,7 @@ export function createStoryMotion({reduced}) {
   const articles = [...document.querySelectorAll('[data-story]')].map(article => ({
     article,
     index: Number(article.dataset.story),
+    isPhoto: article.classList.contains('photo-copy'),
     range: article.dataset.storyRange?.split(' ').map(Number)
   }));
   const openingLead = document.querySelector('.opening-lead');
@@ -107,7 +108,7 @@ export function createStoryMotion({reduced}) {
 
       let captionStrength = 0;
       let opening = 0;
-      for (const {article, index, range} of articles) {
+      for (const {article, index, isPhoto, range} of articles) {
         const alpha = index === 0
           ? 1 - smooth((route - .17) / .31)
           : roomCaptionOpacity(route, ...range);
@@ -115,9 +116,9 @@ export function createStoryMotion({reduced}) {
         article.hidden = alpha < .001;
         article.inert = alpha < .4;
         article.style.opacity = alpha.toFixed(4);
-        captionStrength = Math.max(captionStrength, alpha);
+        if (!isPhoto) captionStrength = Math.max(captionStrength, alpha);
         if (article.hidden) continue;
-        const position = offset(index);
+        const position = isPhoto ? null : offset(index);
         if (index === 0) {
           translate(openingLead, position, .83);
         } else {

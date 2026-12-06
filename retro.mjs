@@ -1,9 +1,9 @@
 import {createEntranceFilm} from './entrance-film.mjs?v=67';
 import {inWatchRoom} from './station-camera.mjs?v=95';
-import {createTourScroll} from './station-scroll.mjs?v=97';
+import {createTourScroll} from './station-scroll.mjs?v=99';
 import {equipmentFrameAt,equipmentFrameRate,equipmentRanges} from './station-equipment-camera.mjs?v=95';
 import {createSignalEntrance} from './signal-entry.mjs?v=81';
-import {createStoryMotion,roomScrollProgress} from './story-motion.mjs?v=98';
+import {createStoryMotion,roomScrollProgress} from './story-motion.mjs?v=99';
 import {createStationArchive} from './station-archive.mjs?v=93';
 import {createStationRecords} from './station-records.mjs?v=93';
 const $=selector=>document.querySelector(selector),$$=selector=>[...document.querySelectorAll(selector)];

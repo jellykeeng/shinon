@@ -40,6 +40,9 @@
 @media(min-width:901px){.cctv-copy{width:min(402px,32vw)}}
 .signal-copy{top:16%;width:min(430px,34vw)}
 .repair-copy{top:22%}
+.station-story .outside-copy{left:var(--copy-gutter);right:var(--copy-gutter);bottom:12%}
+.outside-copy>p{font-size:clamp(64px,8.4vw,134px);line-height:.91;letter-spacing:-.02em}
+.outside-copy .home-works{margin-top:36px}
 .home-works>a{position:relative;overflow:hidden;padding-bottom:7px}
 .work-label{position:relative;display:block!important;overflow:hidden;line-height:1.2;margin:0!important;font:inherit!important}
 .work-label>span{display:block;margin:0!important;font:inherit!important;transition:transform .5s cubic-bezier(.16,1,.3,1)}
@@ -69,6 +72,9 @@
   .signal-copy>p{font-size:18px}
   .repair-copy{top:118px;bottom:auto}
   .repair-copy>p{font-size:18px}
+  .station-story .outside-copy{bottom:11%}
+  .outside-copy>p{font-size:17.5vw;line-height:.94}
+  .outside-copy .home-works{margin-top:32px}
   .home-works>a{padding-block:18px;font-size:21px}
 }
 @media(max-width:370px){
@@ -91,7 +97,9 @@
 }
 .photo-copy h2{font-size:clamp(24px,4.6svh,42px);margin-bottom:9px}
 .photo-copy>p{font-size:clamp(16px,2.8svh,20px)}
+.home-page:has(.photo-copy:not([hidden])) .story-rail a[href="#outside"] > span{display:none}
 @media(prefers-reduced-motion:reduce){
   .opening-lead,.story-copy{will-change:auto}
+  .station-story .outside-copy{transition:none}
   .work-label>span,.work-arrow{transition:none!important}
 }

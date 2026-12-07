@@ -1,13 +1,19 @@
-import {cityAiPose, stationPose} from './station-camera.mjs?v=95';
+import {cityAiPose, stationPose, windowExitStart, windowExitEnd} from './station-camera.mjs?v=95';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const smooth = value => {
   const t = clamp(value);
   return t * t * (3 - 2 * t);
 };
-const readThrough = [0, .49, .30, 1];
-// The workshop ends at route 3.17, in the middle of the photograph pose.
-const hold = [0, .12, .105, .17];
+const readThrough = [0, .49, .30, .51];
+const hold = [0, .12, .105, windowExitStart - 3];
+export const repairScrollStops = [
+  // Route 3.17 is in the middle of the existing photograph pose.
+  (3.17 - 3) * readThrough[3] / hold[3],
+  readThrough[3],
+  readThrough[3] + (1 - readThrough[3]) * (windowExitEnd - windowExitStart) / (1 - hold[3]),
+  1
+];
 
 // Give the equipment captions time to read while the room and its controls stay in view.
 export function roomScrollProgress(chapter, progress) {
@@ -69,15 +75,17 @@ export function createStoryMotion({reduced}) {
     range: article.dataset.storyRange?.split(' ').map(Number)
   }));
   const openingLead = document.querySelector('.opening-lead');
-  let previousRoute, previousMotion, width, height, anchors = [];
+  const outside = document.querySelector('.outside-copy');
+  let previousRoute, previousMotion, previousExterior, width, height, anchors = [];
 
   return {
-    update(route) {
+    update(route, exteriorVisible = true) {
       const motion = !reduced.matches;
       const resized = width !== innerWidth || height !== innerHeight;
-      if (!resized && route === previousRoute && motion === previousMotion) return;
+      if (!resized && route === previousRoute && motion === previousMotion && exteriorVisible === previousExterior) return;
       previousRoute = route;
       previousMotion = motion;
+      previousExterior = exteriorVisible;
       width = innerWidth;
       height = innerHeight;
       const aspect = width / height;
@@ -119,6 +127,11 @@ export function createStoryMotion({reduced}) {
 
       root.style.setProperty('--copy-shade', (.08 + .44 * captionStrength).toFixed(4));
       root.style.setProperty('--opening-shade', opening.toFixed(4));
+      if (outside) {
+        const alpha = exteriorVisible ? smooth((route - windowExitEnd) / .18) : 0;
+        root.style.setProperty('--outside-copy', alpha.toFixed(4));
+        outside.inert = alpha < .4;
+      }
     }
   };
 }

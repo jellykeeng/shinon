@@ -171,9 +171,6 @@ if(modelCanvas){
     lastWheelAt=-Infinity;
     lastNativeY=scrollY;
   });
-  $('[data-photo-continue]')?.addEventListener('click',event=>{
-    if(handlePhotoScroll(1,true,performance.now()))event.preventDefault();
-  });
 }
 document.addEventListener('pointermove',event=>{if(event.pointerType==='mouse'&&!drag)pointer=[event.clientX/innerWidth-.5,event.clientY/innerHeight-.5];},{passive:true});
 document.addEventListener('pointerleave',()=>pointer=[0,0]);

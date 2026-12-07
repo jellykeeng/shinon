@@ -1,9 +1,9 @@
 import {createEntranceFilm} from './entrance-film.mjs?v=67';
-import {inWatchRoom,windowExitEnd} from './station-camera.mjs?v=95';
-import {createScrollStop,createTourScroll} from './station-scroll.mjs?v=108';
+import {inWatchRoom} from './station-camera.mjs?v=95';
+import {createTourScroll} from './station-scroll.mjs?v=110';
 import {equipmentFrameAt,equipmentFrameRate,equipmentRanges} from './station-equipment-camera.mjs?v=95';
 import {createSignalEntrance} from './signal-entry.mjs?v=81';
-import {createStoryMotion,repairScrollStops,roomScrollProgress} from './story-motion.mjs?v=107';
+import {createStoryMotion,roomScrollProgress} from './story-motion.mjs?v=110';
 import {createStationArchive} from './station-archive.mjs?v=93';
 import {createStationRecords} from './station-records.mjs?v=93';
 const $=selector=>document.querySelector(selector),$$=selector=>[...document.querySelectorAll(selector)];
@@ -96,9 +96,7 @@ refresh();if(state.sent&&!state.repaired&&!state.fault&&state.signal==='green')s
 let entrance=null,stationArchive=null;
 let pointer=[0,0],lastScroll=scrollY,velocity=0,lastFrame=performance.now(),activeScene=0,activeChapter=0;
 const tourScroll=createTourScroll();
-const photoStop=createScrollStop();
 let firstRoute=true,sectionJumpUntil=0;
-let lastWheelAt=-Infinity,photoTouchY=null,lastNativeY=scrollY;
 const tourPaused=()=>entrance?.active||stationRecords.manualOpen||stationArchive?.active||document.querySelector('dialog[open]');
 function clearWheel(){
   tourScroll.clearWheel();
@@ -108,30 +106,12 @@ function sectionJump(){
   tourScroll.clearWheel();
   sectionJumpUntil=performance.now()+900;
 }
-function handlePhotoScroll(delta,fresh,now){
-  if(!photoStop.active)return false;
-  const position=photoStop.position;
-  const handled=photoStop.input(delta,fresh,now);
-  if(delta<0&&scrollY>position+1){
-    scrollTo({top:position,behavior:'instant'});
-    lastNativeY=scrollY;
-  }
-  return handled;
-}
 if(modelCanvas){
   window.addEventListener('wheel',event=>{
     const multiplier=event.deltaMode===1?16:event.deltaMode===2?innerHeight:1;
     if(event.ctrlKey||event.metaKey||event.shiftKey||Math.abs(event.deltaX)>=Math.abs(event.deltaY)||tourPaused())return;
     sectionJumpUntil=0;
     const delta=event.deltaY*multiplier;
-    const now=performance.now();
-    // Momentum events belong to the original gesture even after the camera stops.
-    const fresh=now-lastWheelAt>210;
-    lastWheelAt=now;
-    if(handlePhotoScroll(delta,fresh,now)){
-      if(event.cancelable)event.preventDefault();
-      return;
-    }
     if(!event.cancelable||reduced.matches)return;
     const page=document.scrollingElement;
     if(delta<0?scrollY<=0:scrollY>=page.scrollHeight-page.clientHeight-1){
@@ -146,31 +126,13 @@ if(modelCanvas){
   });
   for(const link of $$('.story-rail>a'))link.addEventListener('click',sectionJump);
   window.addEventListener('pointerdown',clearWheel,{passive:true});
-  window.addEventListener('touchstart',event=>{
-    clearWheel();
-    photoTouchY=photoStop.active&&event.touches.length===1?event.touches[0].clientY:null;
-  },{passive:true});
-  window.addEventListener('touchmove',event=>{
-    if(photoTouchY===null||event.touches.length!==1||tourPaused())return;
-    const delta=photoTouchY-event.touches[0].clientY;
-    if(Math.abs(delta)<12)return;
-    photoTouchY=null;
-    handlePhotoScroll(delta,true,performance.now());
-  },{passive:true});
-  window.addEventListener('touchend',()=>photoTouchY=null,{passive:true});
-  window.addEventListener('touchcancel',()=>photoTouchY=null,{passive:true});
+  window.addEventListener('touchstart',clearWheel,{passive:true});
   window.addEventListener('keydown',event=>{
     clearWheel();
     if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||tourPaused()||event.target?.closest?.('button,input,textarea,select,[contenteditable]'))return;
-    if(event.key==='Home'||event.key==='End'){sectionJump();return;}
-    const direction=event.key==='ArrowDown'||event.key==='PageDown'?1:event.key==='ArrowUp'||event.key==='PageUp'?-1:event.key===' '?event.shiftKey?-1:1:0;
-    if(direction&&handlePhotoScroll(direction,!event.repeat,performance.now()))event.preventDefault();
+    if(event.key==='Home'||event.key==='End')sectionJump();
   });
-  document.addEventListener('visibilitychange',()=>{
-    clearWheel();
-    lastWheelAt=-Infinity;
-    lastNativeY=scrollY;
-  });
+  document.addEventListener('visibilitychange',clearWheel);
 }
 document.addEventListener('pointermove',event=>{if(event.pointerType==='mouse'&&!drag)pointer=[event.clientX/innerWidth-.5,event.clientY/innerHeight-.5];},{passive:true});
 document.addEventListener('pointerleave',()=>pointer=[0,0]);
@@ -269,7 +231,7 @@ async function queueScene(){
 }
 let equipmentFrames,loadingEquipment;
 const relayFirstFrame=Math.ceil(equipmentRanges[2][0]*equipmentFrameRate);
-let routeLoads=0,lastFallbackRoute=0,fallbackDirection=1,paintedRoute=-1;
+let routeLoads=0,lastFallbackRoute=0,fallbackDirection=1;
 function loadRouteImage(url){
   const cached=filmCache.get(url);
   if(cached||routeLoads>=4)return cached;
@@ -291,16 +253,13 @@ function readyRouteFrame(index,frameUrl){
   }
   return null;
 }
-function paintRouteFrame(key,image,route,next,mix){
-  const previous=filmWanted===key;
-  if(!previous&&!paintBackdrop(image,next,mix))return false;
+function paintRouteFrame(key,image,next,mix){
+  if(filmWanted===key||!paintBackdrop(image,next,mix))return false;
   filmWanted=key;
-  paintedRoute=route;
-  return !previous;
+  return true;
 }
 function paintEquipmentFrame(route,layout){
-  // The exterior camera is stationary past the end of the walk.
-  const number=equipmentFrameAt(Math.min(route,windowExitEnd),reduced.matches);
+  const number=equipmentFrameAt(route,reduced.matches);
   if(number===null)return false;
   loadingEquipment??=fetch(asset('assets/station-views/equipment/poses.json?v=95'))
     .then(response=>response.ok?response.json():null)
@@ -319,7 +278,7 @@ function paintEquipmentFrame(route,layout){
   const frame=loadRouteImage(url);
   if(frame?.failed)return false;
   const nearest=readyRouteFrame(number,frameUrl);
-  if(nearest&&paintRouteFrame(nearest.url,nearest.image,nearest.number/equipmentFrameRate)){
+  if(nearest&&paintRouteFrame(nearest.url,nearest.image)){
     const pose=reel.frames[source(nearest.number)];
     paintedEquipment={...pose,width:reel.width,height:reel.height,chapter:Math.round(nearest.number/equipmentFrameRate)};
   }
@@ -328,10 +287,6 @@ function paintEquipmentFrame(route,layout){
       const next=frameUrl(number+offset*fallbackDirection);
       if(next)loadRouteImage(next);
     }
-  }
-  if(photoStop.active&&!photoStop.exiting){
-    const exterior=frameUrl(equipmentFrameAt(windowExitEnd,reduced.matches));
-    if(exterior)loadRouteImage(exterior);
   }
   return true;
 }
@@ -350,7 +305,7 @@ function fallbackFilm(route){
   if(position===0){
     const poster=openingPoster(layout);
     if(poster.image){
-      paintRouteFrame(layout+'-opening',poster.image,0);
+      paintRouteFrame(layout+'-opening',poster.image);
       return;
     }
   }
@@ -366,10 +321,10 @@ function fallbackFilm(route){
   const before=frameUrl(low),after=frameUrl(high);
   const image=filmCache.get(before)?.image,next=filmCache.get(after)?.image;
   if(low!==high&&image&&next){
-    paintRouteFrame(before+'|'+after+'|'+mix.toFixed(3),image,route,next,mix);
+    paintRouteFrame(before+'|'+after+'|'+mix.toFixed(3),image,next,mix);
   }else{
     const nearest=readyRouteFrame(closest,frameUrl);
-    if(nearest)paintRouteFrame(nearest.url,nearest.image,nearest.number/90);
+    if(nearest)paintRouteFrame(nearest.url,nearest.image);
   }
 }
 
@@ -391,7 +346,6 @@ function frame(now){
     arrival=null;
     liveFrames=0;
     filmWanted='';
-    paintedRoute=-1;
     film.classList.remove('backdrop-released','entrance-film-visible');
     document.body.classList.remove('webgl-ready');
   }
@@ -436,38 +390,20 @@ function frame(now){
   const paused=tourPaused();
   const direct=firstRoute||paused||now<sectionJumpUntil;
   const nativeY=scrollY;
-  const nativeDelta=nativeY-lastNativeY;
-  lastNativeY=nativeY;
-  if(!direct&&photoStop.active&&!photoStop.exiting){
-    if(nativeDelta>1)photoStop.input(nativeDelta,false,now);
-    if(nativeDelta< -1&&nativeY<photoStop.position)photoStop.input(nativeDelta,false,now);
-  }
-  const wasActive=photoStop.active;
-  const leaving=photoStop.exiting&&!direct;
   const page=document.scrollingElement;
   const maxScroll=page.scrollHeight-page.clientHeight;
-  const repairTop=scenes[3].offsetTop,outsideY=Math.min(scenes[4].offsetTop,maxScroll);
-  const stops=repairScrollStops.map(progress=>repairTop+(outsideY-repairTop)*progress);
-  if(paused||reduced.matches||photoStop.active)tourScroll.clearWheel();
-  const step=paused||reduced.matches||photoStop.active?0:tourScroll.wheelStep(dt,innerHeight);
-  const target=photoStop.limit(clamp(nativeY+step,0,maxScroll),stops,direct,dt,reduced.matches);
-  const cameraOwned=photoStop.active||leaving;
-  // Keep the document alongside the camera during the walk. At the photos,
-  // align once on arrival so a stationary camera does not fight browser input.
-  if((!cameraOwned||leaving||!wasActive)&&Math.abs(target-nativeY)>.5){
-    scrollTo({top:target,behavior:'instant'});
-    lastNativeY=scrollY;
-  }
-  const displayY=tourScroll.follow(cameraOwned?target:scrollY,dt,innerHeight,direct||reduced.matches||leaving);
-  if(photoStop.displayed(displayY,now))announce('Scroll again to go outside.');
+  if(paused||reduced.matches)tourScroll.clearWheel();
+  const step=paused||reduced.matches?0:tourScroll.wheelStep(dt,innerHeight);
+  const target=clamp(nativeY+step,0,maxScroll);
+  if(Math.abs(target-nativeY)>.5)scrollTo({top:target,behavior:'instant'});
+  const displayY=tourScroll.follow(scrollY,dt,innerHeight,direct||reduced.matches);
   firstRoute=false;
   const scrollDelta=displayY-lastScroll;lastScroll=displayY;velocity+=(clamp(scrollDelta,-30,30)-velocity)*(1-Math.exp(-dt/100));
   let route=0;
-  for(let i=0;i<scenes.length-1;i++){
-    const start=scenes[i].offsetTop,end=i===3?outsideY:scenes[i+1].offsetTop;
-    if(displayY>=start)route=i+roomScrollProgress(i,clamp((displayY-start)/(end-start)));
+  for(let i=0;i<scenes.length;i++){
+    const start=scenes[i].offsetTop,end=scenes[i+1]?.offsetTop??maxScroll;
+    if(displayY>=start)route=i+roomScrollProgress(i,clamp((displayY-start)/Math.max(1,end-start)));
   }
-  route=clamp(route,0,4);
   activeChapter=Math.round(route);activeScene=activeChapter-1;
   const travelling=Math.abs(route-activeChapter)>.115,progress=route-activeChapter;
   stationArchive?.tick(route,now);
@@ -481,7 +417,7 @@ function frame(now){
       document.body.classList.add('webgl-ready');
     }
   }else if(modelCanvas)fallbackFilm(route);
-  storyMotion.update(route,Boolean(model)||!modelCanvas||paintedRoute>=windowExitEnd-.006);
+  storyMotion.update(route);
   const fallbackView=!model&&paintedEquipment?.chapter===activeChapter?paintedEquipment:null;
   for(const scope of $$('[data-device]'))scope.hidden=Number(scope.dataset.device)!==activeScene||travelling||(!model&&!poses&&!fallbackView);
   for(const button of $$('[data-anchor]')){
